@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details open><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html" class="on" aria-current="page">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Getting started</div>
+    <article><h1 id="installation">Installation<a class="anchor" href="#installation" title="Permanent link">#</a></h1>
+<p>GuaraMQ is a single binary written in Rust. No JVM, no Erlang, no external database (unless you want one).</p>
+<h2 id="build-from-source">Build from source<a class="anchor" href="#build-from-source" title="Permanent link">#</a></h2>
+<p>You need a recent Rust toolchain (<a href="https://rustup.rs">rustup</a> is the easiest way).</p>
+<div class="hl"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/VictorCarlquist/GuaraMQ.git
+<span class="nb">cd</span><span class="w"> </span>GuaraMQ
+cargo<span class="w"> </span>build<span class="w"> </span>--release
+./target/release/guaramq<span class="w"> </span>--data-dir<span class="w"> </span>./data
+</code></pre></div>
+
+<p>That is it: a single node using the <code>fs_log</code> storage, listening on the default ports.</p>
+<h2 id="docker">Docker<a class="anchor" href="#docker" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>guaramq<span class="w"> </span>.
+docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span><span class="m">5672</span>:5672<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>:8080<span class="w"> </span>-v<span class="w"> </span>guaramq-data:/data<span class="w"> </span>guaramq
+</code></pre></div>
+
+<p>The image keeps its data in <code>/data</code>, so mount a volume there if you want it to survive the container.</p>
+<h2 id="ports">Ports<a class="anchor" href="#ports" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Port</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5672</td>
+<td>AMQP 0-9-1 and AMQP 1.0 (the broker detects the protocol)</td>
+</tr>
+<tr>
+<td>5671</td>
+<td>AMQPS, when TLS is on (see <a href="security.html">Security</a>)</td>
+</tr>
+<tr>
+<td>8080</td>
+<td>Admin API, <a href="console.html">web console</a>, Prometheus <code>/metrics</code>, KEDA HTTP scaler</td>
+</tr>
+<tr>
+<td>9090</td>
+<td>KEDA External Scaler (gRPC); pass an empty <code>--grpc-addr</code> to turn it off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="every-option">Every option<a class="anchor" href="#every-option" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code>./target/release/guaramq<span class="w"> </span>--help
+</code></pre></div>
+
+<p>Every option also works as an environment variable: <code>--data-dir</code> becomes <code>GUARAMQ_DATA_DIR</code>, <code>--storage-backend</code> becomes <code>GUARAMQ_STORAGE_BACKEND</code>, and so on. Command line wins over the environment. The full list is in <a href="configuration.html">Configuration</a>.</p>
+<h2 id="check-that-it-is-alive">Check that it is alive<a class="anchor" href="#check-that-it-is-alive" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code>curl<span class="w"> </span>localhost:8080/health<span class="w">          </span><span class="c1"># ok</span>
+open<span class="w"> </span>http://localhost:8080/ui<span class="w">       </span><span class="c1"># the web console</span>
+</code></pre></div>
+
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Without <code>--users-file</code> the broker runs in development mode: one user (<code>guest</code>/<code>guest</code>) with full access and an open admin port. Fine on your laptop, not in production. See <a href="security.html">Users, permissions and TLS</a>.</p>
+</div>
+<p>Next: <a href="tutorial.html">publish and consume your first events</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/install.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="index.html"><span>Previous</span>Overview</a><a class="next" href="tutorial.html"><span>Next</span>Tutorial: your first app</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#build-from-source">Build from source</a></li><li><a href="#docker">Docker</a></li><li><a href="#ports">Ports</a></li><li><a href="#every-option">Every option</a></li><li><a href="#check-that-it-is-alive">Check that it is alive</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial: your first app | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details open><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html" class="on" aria-current="page">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Getting started</div>
+    <article><h1 id="tutorial-your-first-app">Tutorial: your first app<a class="anchor" href="#tutorial-your-first-app" title="Permanent link">#</a></h1>
+<p>Let's publish the events of an order and consume them in order. You need a running broker (<a href="install.html">Installation</a>) and Pika:</p>
+<div class="hl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>pika
+</code></pre></div>
+
+<h2 id="publishing">Publishing<a class="anchor" href="#publishing" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
+
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">))</span>
+<span class="n">ch</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">channel</span><span class="p">()</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">exchange_declare</span><span class="p">(</span><span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;direct&quot;</span><span class="p">,</span> <span class="n">durable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">queue_declare</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="n">durable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">queue_bind</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;order.paid&quot;</span><span class="p">)</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">confirm_delivery</span><span class="p">()</span>
+
+<span class="c1"># Every event belongs to an aggregate (here, the order). Events of the</span>
+<span class="c1"># same aggregate are delivered in order, one at a time.</span>
+<span class="k">for</span> <span class="n">version</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([</span><span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;created&quot;}&#39;</span><span class="p">,</span> <span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;paid&quot;}&#39;</span><span class="p">]):</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">basic_publish</span><span class="p">(</span>
+        <span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;order.paid&quot;</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span>
+        <span class="n">pika</span><span class="o">.</span><span class="n">BasicProperties</span><span class="p">(</span><span class="n">headers</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">:</span> <span class="s2">&quot;order-42&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;x-expected-version&quot;</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>  <span class="c1"># optional: optimistic version control</span>
+        <span class="p">}),</span>
+    <span class="p">)</span>
+<span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</code></pre></div>
+
+<p>Two headers do the work here:</p>
+<ul>
+<li><code>x-aggregate-id</code> says which aggregate the event belongs to. It is required by default (see <a href="queues.html">Queues and aggregates</a> to turn that off).</li>
+<li><code>x-expected-version</code> is optional. It says "I expect this aggregate to be at version N". If someone else wrote first, the publish is refused (a <code>basic.nack</code> with confirms on). The first event of an aggregate uses <code>0</code>.</li>
+</ul>
+<p><code>confirm_delivery()</code> turns on publisher confirms: the broker answers only after the event is on disk (or committed by the cluster quorum).</p>
+<h2 id="consuming">Consuming<a class="anchor" href="#consuming" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
+
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">))</span>
+<span class="n">ch</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">channel</span><span class="p">()</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">basic_qos</span><span class="p">(</span><span class="n">prefetch_count</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="n">ch</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">props</span><span class="p">,</span> <span class="n">body</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">],</span> <span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-event-version&quot;</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">basic_ack</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">delivery_tag</span><span class="p">)</span>
+
+<span class="n">ch</span><span class="o">.</span><span class="n">basic_consume</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="n">handle</span><span class="p">)</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">start_consuming</span><span class="p">()</span>
+</code></pre></div>
+
+<p>Output:</p>
+<div class="hl"><pre><span></span><code>order-42 1 b&#39;{&quot;status&quot;: &quot;created&quot;}&#39;
+order-42 2 b&#39;{&quot;status&quot;: &quot;paid&quot;}&#39;
+</code></pre></div>
+
+<blockquote>
+<p>if event 1 is not acked, event 2 waits. The other orders keep flowing normally.</p>
+</blockquote>
+<p>Every delivery comes with a few extra headers: <code>x-event-version</code> (the version the broker assigned), <code>x-global-offset</code> (the position in the exchange log) and <code>x-lock-epoch</code> (a fencing token, see <a href="delivery.html">Delivery</a>).</p>
+<h2 id="what-just-happened">What just happened<a class="anchor" href="#what-just-happened" title="Permanent link">#</a></h2>
+<ol>
+<li>The exchange <code>orders</code> wrote both events to its log and confirmed.</li>
+<li>The queue <code>billing</code> got two pointers (offsets), not two copies.</li>
+<li>The queue saw both events belong to <code>order-42</code>, so it delivered the second one only after the first was acked.</li>
+</ol>
+<h2 id="now-try-this">Now try this<a class="anchor" href="#now-try-this" title="Permanent link">#</a></h2>
+<ul>
+<li>Run two consumers. Events of <code>order-42</code> never go to both at the same time, but <code>order-43</code> can be processed in parallel.</li>
+<li>Bind a new queue with <code>arguments={"x-replay-from": 1}</code>: it gets the whole history of the exchange, not just new events.</li>
+<li>Open <a href="console.html">http://localhost:8080/ui</a> and browse the <code>orders</code> log.</li>
+</ul>
+<p>Next: <a href="exchanges.html">how exchanges work</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/tutorial.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="install.html"><span>Previous</span>Installation</a><a class="next" href="exchanges.html"><span>Next</span>Exchanges are logs</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#publishing">Publishing</a></li><li><a href="#consuming">Consuming</a></li><li><a href="#what-just-happened">What just happened</a></li><li><a href="#now-try-this">Now try this</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

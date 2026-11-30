@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup and restore | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html" class="on" aria-current="page">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Operations</div>
+    <article><h1 id="backup-and-restore">Backup and restore<a class="anchor" href="#backup-and-restore" title="Permanent link">#</a></h1>
+<p>Backups are logical and incremental, and they go through the same storage interfaces as everything else. So they work with every backend, and you can restore into a different one (back up <code>fs_log</code>, restore into <code>embedded_kv</code>).</p>
+<h2 id="with-the-broker-running">With the broker running<a class="anchor" href="#with-the-broker-running" title="Permanent link">#</a></h2>
+<p>Start the broker with <code>--backup-dir /backups</code>, then:</p>
+<div class="hl"><pre><span></span><code>curl<span class="w"> </span>-u<span class="w"> </span>admin:...<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/admin/backup<span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>-H<span class="w"> </span><span class="s1">&#39;content-type: application/json&#39;</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;{&quot;name&quot;: &quot;nightly&quot;}&#39;</span>
+curl<span class="w"> </span>-u<span class="w"> </span>admin:...<span class="w"> </span>localhost:8080/admin/backups
+</code></pre></div>
+
+<p>Run it again with the same name and only what changed is exported.</p>
+<h2 id="offline">Offline<a class="anchor" href="#offline" title="Permanent link">#</a></h2>
+<p>With the broker stopped, using the same storage options as the broker:</p>
+<div class="hl"><pre><span></span><code>guaramq<span class="w"> </span>backup<span class="w">  </span>--to<span class="w"> </span>/backups/nightly<span class="w"> </span>--data-dir<span class="w"> </span>./data
+guaramq<span class="w"> </span>restore<span class="w"> </span>--from<span class="w"> </span>/backups/nightly<span class="w"> </span>--data-dir<span class="w"> </span>./data-new<span class="w">                          </span><span class="c1"># everything</span>
+guaramq<span class="w"> </span>restore<span class="w"> </span>--from<span class="w"> </span>/backups/nightly<span class="w"> </span>--data-dir<span class="w"> </span>./data-new<span class="w"> </span>--until-ms<span class="w"> </span><span class="m">1764430000000</span><span class="w">  </span><span class="c1"># point in time</span>
+</code></pre></div>
+
+<h2 id="a-new-cluster-from-a-backup">A new cluster from a backup<a class="anchor" href="#a-new-cluster-from-a-backup" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code>guaramq<span class="w"> </span>--storage-backend<span class="w"> </span>raft<span class="w"> </span>...<span class="w"> </span>--restore-from<span class="w"> </span>/backups/nightly
+</code></pre></div>
+
+<p>The first leader restores through Raft, so every replica gets the data. In Multi-Raft there is one directory per group (<code>group-&lt;g&gt;</code>), and the new cluster must have the same number of groups.</p>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Incremental</strong>: logs are append-only, so each run exports only the offsets after the previous backup. If an exchange was recreated, or retention deleted past the end of the backup, that exchange is exported again from scratch. A backup can keep more history than the live log.</li>
+<li><strong>Consistent and crash safe</strong>: queue states are read before the log heads, so no queue points past the exported events. New files carry a generation number, every chunk has a CRC, and <code>manifest.json</code> is replaced atomically at the end. An interrupted backup leaves the previous one intact.</li>
+<li><strong>Point in time</strong>: each log goes back to its last event with <code>timestamp &lt;= until</code>. Queue positions, retries, DLQ pointers and bindings are adjusted so nothing points to an offset that no longer exists.</li>
+<li><strong>Versions are kept</strong>: aggregate versions from before the backup's first offset are saved, so a restored log never reuses a version.</li>
+<li><strong>Safe target</strong>: restore only runs into an empty target. Interrupted? Run it again and it continues where it stopped.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Aggregate snapshots (<code>PUT .../snapshot</code>) are a cache rebuilt from events, so they are not in the backup.</p>
+</div></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/backup.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="monitoring.html"><span>Previous</span>Monitoring and autoscaling</a><a class="next" href="integrity.html"><span>Next</span>Log integrity</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#with-the-broker-running">With the broker running</a></li><li><a href="#offline">Offline</a></li><li><a href="#a-new-cluster-from-a-backup">A new cluster from a backup</a></li><li><a href="#how-it-works">How it works</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transactions | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details open><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html" class="on" aria-current="page">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Features</div>
+    <article><h1 id="transactions">Transactions<a class="anchor" href="#transactions" title="Permanent link">#</a></h1>
+<p>The classic problem: you consume an event, do some work, publish the result and ack the input. Crash between the publish and the ack, and the input comes back: the result is published twice. Crash before the publish, and you need the input to come back. AMQP transactions solve it: the publishes and the acks of a channel are applied together, on <code>tx.commit</code>.</p>
+<div class="hl"><pre><span></span><code><span class="n">ch</span><span class="o">.</span><span class="n">tx_select</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">method</span><span class="p">,</span> <span class="n">props</span><span class="p">,</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">ch</span><span class="o">.</span><span class="n">consume</span><span class="p">(</span><span class="s2">&quot;orders.in&quot;</span><span class="p">,</span> <span class="n">inactivity_timeout</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">break</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">basic_publish</span><span class="p">(</span><span class="s2">&quot;invoices&quot;</span><span class="p">,</span> <span class="s2">&quot;created&quot;</span><span class="p">,</span> <span class="n">make_invoice</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+                     <span class="n">pika</span><span class="o">.</span><span class="n">BasicProperties</span><span class="p">(</span><span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">:</span> <span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">]}))</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">basic_ack</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">delivery_tag</span><span class="p">)</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">tx_commit</span><span class="p">()</span>          <span class="c1"># or ch.tx_rollback(): nothing published, the input stays pending</span>
+</code></pre></div>
+
+<p>Consume → process → publish, <strong>exactly once</strong>.</p>
+<h2 id="what-commit-does">What commit does<a class="anchor" href="#what-commit-does" title="Permanent link">#</a></h2>
+<ol>
+<li>Checks that every acked delivery is still yours (its lock has not expired).</li>
+<li>Gives each publish a message id, if it has none.</li>
+<li>Writes an <em>intent</em> (the publishes plus the identity of the acked deliveries) to an internal log, <code>amq.gmq.tx</code>.</li>
+<li>Applies the publishes and waits for them to be durable.</li>
+<li>Only then applies the acks.</li>
+<li>Marks the intent as done.</li>
+</ol>
+<h2 id="if-something-breaks">If something breaks<a class="anchor" href="#if-something-breaks" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What happens</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Crash before step 3</td>
+<td>Nothing happened: the input is delivered again, nothing was published</td>
+</tr>
+<tr>
+<td>Crash after step 3</td>
+<td>The next start (or the next Raft leader) finishes the commit before accepting clients. Publishes are deduplicated, acks are idempotent</td>
+</tr>
+<tr>
+<td>A publish is refused (e.g. a version conflict)</td>
+<td>Acks are not applied: the input comes back. Never loss, at worst at-least-once</td>
+</tr>
+<tr>
+<td>The input's lock expired (<code>x-ack-timeout-ms</code>)</td>
+<td>The commit fails (the channel closes with 406) and nothing is published</td>
+</tr>
+<tr>
+<td><code>tx_rollback()</code></td>
+<td>Buffered publishes are dropped, acked deliveries are unacked again</td>
+</tr>
+</tbody>
+</table>
+<h2 id="rules">Rules<a class="anchor" href="#rules" title="Permanent link">#</a></h2>
+<ul>
+<li><code>tx.select</code> and <code>confirm.select</code> cannot be used on the same channel (as in AMQP).</li>
+<li>Nacks and rejects inside a transaction are applied after the commit.</li>
+<li>In <a href="multi-raft.html">Multi-Raft</a>, every exchange and queue of a transaction must be in the same group (same hash tag).</li>
+<li>Visibility is per exchange: another consumer may see the first publish of a commit a moment before the second one.</li>
+</ul>
+<p>Next: <a href="amqp091.html">AMQP 0-9-1 (Pika)</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/transactions.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="streams.html"><span>Previous</span>Streams and consumer groups</a><a class="next" href="amqp091.html"><span>Next</span>AMQP 0-9-1 (Pika)</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#what-commit-does">What commit does</a></li><li><a href="#if-something-breaks">If something breaks</a></li><li><a href="#rules">Rules</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

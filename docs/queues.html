@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queues and aggregates | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details open><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html" class="on" aria-current="page">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Concepts</div>
+    <article><h1 id="queues-and-aggregates">Queues and aggregates<a class="anchor" href="#queues-and-aggregates" title="Permanent link">#</a></h1>
+<p>A queue in GuaraMQ is a set of pointers into exchange logs. It does not store payloads: when it is time to deliver, the event is read from the log. A message routed to 10 queues takes up space once.</p>
+<h2 id="one-sub-queue-per-aggregate">One sub-queue per aggregate<a class="anchor" href="#one-sub-queue-per-aggregate" title="Permanent link">#</a></h2>
+<p>Inside a queue, events are grouped by <code>x-aggregate-id</code>. Each aggregate gets its own little sub-queue, and the rule is simple:</p>
+<blockquote>
+<p>only the head of each sub-queue can be in flight.</p>
+</blockquote>
+<p>So the next event of <code>order-42</code> is delivered only after the previous one is acked. Meanwhile <code>order-43</code>, <code>order-44</code> and everyone else keep flowing to any free consumer. You get ordering where it matters (inside an aggregate) and parallelism everywhere else.</p>
+<div class="hl"><pre><span></span><code>billing queue
+├── order-42: [v3 in flight] → v4 → v5   (waits for the ack of v3)
+├── order-43: [v1 in flight]
+└── order-44: [v8 in flight] → v9
+</code></pre></div>
+
+<p><code>basic.qos(prefetch_count=N)</code> limits how many <strong>aggregates</strong> a consumer has in flight at the same time.</p>
+<h2 id="dispatch-modes">Dispatch modes<a class="anchor" href="#dispatch-modes" title="Permanent link">#</a></h2>
+<p>Set with the queue argument <code>x-dispatch-mode</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dynamic</code> (default)</td>
+<td>The next event of an aggregate goes to any free consumer</td>
+</tr>
+<tr>
+<td><code>sticky</code></td>
+<td>Each aggregate keeps the same consumer (consistent hashing), good for local caches</td>
+</tr>
+</tbody>
+</table>
+<h2 id="events-without-an-aggregate">Events without an aggregate<a class="anchor" href="#events-without-an-aggregate" title="Permanent link">#</a></h2>
+<p>Not everything has an aggregate. Declare the exchange with <code>x-require-aggregate-id: false</code> and events without the header go through a lock-free lane: plain competing consumers, no ordering, no waiting.</p>
+<div class="hl"><pre><span></span><code><span class="n">ch</span><span class="o">.</span><span class="n">exchange_declare</span><span class="p">(</span><span class="s2">&quot;notifications&quot;</span><span class="p">,</span> <span class="s2">&quot;fanout&quot;</span><span class="p">,</span> <span class="n">durable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">arguments</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;x-require-aggregate-id&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+</code></pre></div>
+
+<p>Events that do have an <code>x-aggregate-id</code> on that exchange still get per-aggregate ordering.</p>
+<h2 id="replaying-history">Replaying history<a class="anchor" href="#replaying-history" title="Permanent link">#</a></h2>
+<p>A new queue normally starts with the events published after the bind. To get history, bind with <code>x-replay-from</code>:</p>
+<div class="hl"><pre><span></span><code><span class="n">ch</span><span class="o">.</span><span class="n">queue_bind</span><span class="p">(</span><span class="s2">&quot;audit&quot;</span><span class="p">,</span> <span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;order.paid&quot;</span><span class="p">,</span> <span class="n">arguments</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;x-replay-from&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">})</span>
+</code></pre></div>
+
+<p>The queue gets every matching event from offset 1 on, in order, and then keeps up with new ones. Replays read the log in the background; <code>--replay-io-limit-mbps</code> keeps them from hurting live traffic.</p>
+<h2 id="queue-arguments">Queue arguments<a class="anchor" href="#queue-arguments" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-max-retries</code></td>
+<td>5</td>
+<td>Deliveries before the event goes to the dead letters</td>
+</tr>
+<tr>
+<td><code>x-ack-timeout-ms</code></td>
+<td>30000</td>
+<td>How long a consumer can hold an event before it is redelivered</td>
+</tr>
+<tr>
+<td><code>x-dispatch-mode</code></td>
+<td><code>dynamic</code></td>
+<td><code>dynamic</code> or <code>sticky</code></td>
+</tr>
+<tr>
+<td><code>x-dead-letter-exchange</code></td>
+<td>—</td>
+<td>Where dead events are copied (see <a href="dead-letters.html">Dead letters</a>)</td>
+</tr>
+<tr>
+<td><code>x-dead-letter-routing-key</code></td>
+<td>original key</td>
+<td>Routing key of the copy</td>
+</tr>
+<tr>
+<td><code>x-dlq-policy</code></td>
+<td><code>cascade-aggregate</code></td>
+<td><code>cascade-aggregate</code> or <code>message-only</code></td>
+</tr>
+</tbody>
+</table>
+<p>Queues survive restarts when they are durable; exclusive and non-durable queues do not (same as RabbitMQ).</p>
+<p>Next: <a href="delivery.html">delivery and acknowledgements</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/queues.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="exchanges.html"><span>Previous</span>Exchanges are logs</a><a class="next" href="delivery.html"><span>Next</span>Delivery and acknowledgements</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#one-sub-queue-per-aggregate">One sub-queue per aggregate</a></li><li><a href="#dispatch-modes">Dispatch modes</a></li><li><a href="#events-without-an-aggregate">Events without an aggregate</a></li><li><a href="#replaying-history">Replaying history</a></li><li><a href="#queue-arguments">Queue arguments</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

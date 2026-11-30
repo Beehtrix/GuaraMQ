@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchanges are logs | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details open><summary>Concepts</summary><ul><li><a href="exchanges.html" class="on" aria-current="page">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Concepts</div>
+    <article><h1 id="exchanges-are-logs">Exchanges are logs<a class="anchor" href="#exchanges-are-logs" title="Permanent link">#</a></h1>
+<p>In RabbitMQ an exchange is a router: it decides where a message goes and forgets it. In GuaraMQ the exchange <strong>owns the data</strong>. Every exchange (direct, fanout, topic or headers) has an append-only log, and that log is the source of truth.</p>
+<h2 id="what-happens-on-publish">What happens on publish<a class="anchor" href="#what-happens-on-publish" title="Permanent link">#</a></h2>
+<ol>
+<li>The exchange checks <code>x-expected-version</code> against the aggregate's current version (if you sent one).</li>
+<li>It checks whether this is a retry of something already written (see <a href="idempotency.html">Idempotent publishing</a>).</li>
+<li>It appends the event to the log, grouping up to 512 publishes per <code>fsync</code> (group commit).</li>
+<li>It routes: the matching queues get a pointer to the event, its offset in the log.</li>
+<li>Only then the publisher gets the confirm.</li>
+</ol>
+<p>So when your <code>basic.publish</code> is confirmed, the event is durable. Not "in memory, flushed later". On disk, or committed by the cluster quorum.</p>
+<h2 id="offsets">Offsets<a class="anchor" href="#offsets" title="Permanent link">#</a></h2>
+<p>Every event gets a <code>global_offset</code>: 1, 2, 3, ... per exchange. It never changes and it is never reused, not even after <a href="retention.html">retention</a> deletes old events. Deliveries carry it in the <code>x-global-offset</code> header, and you can use it to:</p>
+<ul>
+<li>replay history into a new queue: bind with <code>x-replay-from: &lt;offset&gt;</code>;</li>
+<li>read the exchange directly as a stream, from any offset or time (see <a href="streams.html">Streams</a>);</li>
+<li>jump to an event in the <a href="console.html">web console</a>.</li>
+</ul>
+<h2 id="versions">Versions<a class="anchor" href="#versions" title="Permanent link">#</a></h2>
+<p>Events with an <code>x-aggregate-id</code> get a version per aggregate: 1, 2, 3, ... The exchange is the single writer of its log, so versions are always contiguous. Publish with <code>x-expected-version: N</code> and the broker accepts the event only if the aggregate is at version N right now (it becomes N+1). It is optimistic concurrency, Event Sourcing style, without an extra database.</p>
+<div class="hl"><pre><span></span><code><span class="n">ch</span><span class="o">.</span><span class="n">basic_publish</span><span class="p">(</span><span class="s2">&quot;accounts&quot;</span><span class="p">,</span> <span class="s2">&quot;deposit&quot;</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span>
+    <span class="n">pika</span><span class="o">.</span><span class="n">BasicProperties</span><span class="p">(</span><span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">:</span> <span class="s2">&quot;acc-7&quot;</span><span class="p">,</span> <span class="s2">&quot;x-expected-version&quot;</span><span class="p">:</span> <span class="mi">41</span><span class="p">}))</span>
+</code></pre></div>
+
+<p>If another writer got to version 42 first, this publish is refused. Read the aggregate again and retry.</p>
+<h2 id="reading-an-aggregate">Reading an aggregate<a class="anchor" href="#reading-an-aggregate" title="Permanent link">#</a></h2>
+<p>The broker keeps an index of the events of each aggregate, so you can rebuild one without scanning the log:</p>
+<div class="hl"><pre><span></span><code>curl<span class="w"> </span><span class="s2">&quot;localhost:8080/admin/exchanges/accounts/aggregates/acc-7?from_version=1&amp;limit=100&quot;</span>
+</code></pre></div>
+
+<p>Aggregates can also have a snapshot (<code>PUT /admin/exchanges/{x}/aggregates/{id}/snapshot</code>): reading returns the latest snapshot plus the events after it. Snapshots are a cache: you can always rebuild them from the events.</p>
+<h2 id="storage-options-per-exchange">Storage options per exchange<a class="anchor" href="#storage-options-per-exchange" title="Permanent link">#</a></h2>
+<p>These are exchange arguments (set them on <code>exchange.declare</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-storage-backend</code></td>
+<td><code>fs_log</code>, <code>embedded_kv</code> or <code>postgres</code> for this exchange (default: the broker's mode)</td>
+</tr>
+<tr>
+<td><code>x-segment-max-bytes</code></td>
+<td>Size of each log segment file (default 64 MiB)</td>
+</tr>
+<tr>
+<td><code>x-compression-codec</code></td>
+<td><code>none</code>, <code>lz4</code> or <code>zstd</code> for new batches</td>
+</tr>
+<tr>
+<td><code>x-cold-compression-codec</code></td>
+<td>Recompress closed segments in the background (usually <code>zstd</code>)</td>
+</tr>
+<tr>
+<td><code>x-partitions</code></td>
+<td>Split the exchange into N logs (see <a href="partitions.html">Partitions</a>)</td>
+</tr>
+<tr>
+<td><code>x-retention-ms</code>, <code>x-retention-bytes</code></td>
+<td>Delete old events (see <a href="retention.html">Retention</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Codec and segment settings can change at runtime, with no downtime, through <code>PATCH /admin/exchanges/{name}/config</code>. Only new batches change; history is never rewritten.</p>
+<p>Next: <a href="queues.html">queues and aggregates</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/exchanges.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="tutorial.html"><span>Previous</span>Tutorial: your first app</a><a class="next" href="queues.html"><span>Next</span>Queues and aggregates</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#what-happens-on-publish">What happens on publish</a></li><li><a href="#offsets">Offsets</a></li><li><a href="#versions">Versions</a></li><li><a href="#reading-an-aggregate">Reading an aggregate</a></li><li><a href="#storage-options-per-exchange">Storage options per exchange</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html" class="on" aria-current="page">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Operations</div>
+    <article><h1 id="configuration">Configuration<a class="anchor" href="#configuration" title="Permanent link">#</a></h1>
+<p>Everything is a command line option, and every option also works as an environment variable: uppercase, <code>-</code> becomes <code>_</code>, prefixed with <code>GUARAMQ_</code>.</p>
+<div class="hl"><pre><span></span><code>guaramq<span class="w"> </span>--data-dir<span class="w"> </span>/var/lib/guaramq<span class="w"> </span>--storage-backend<span class="w"> </span>embedded_kv
+<span class="c1"># same thing:</span>
+<span class="nv">GUARAMQ_DATA_DIR</span><span class="o">=</span>/var/lib/guaramq<span class="w"> </span><span class="nv">GUARAMQ_STORAGE_BACKEND</span><span class="o">=</span>embedded_kv<span class="w"> </span>guaramq
+</code></pre></div>
+
+<p>The command line wins over the environment. <code>guaramq --help</code> prints the full list. Defaults are in parentheses below.</p>
+<h2 id="network">Network<a class="anchor" href="#network" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--amqp-addr</code> (<code>0.0.0.0:5672</code>)</td>
+<td>AMQP 0-9-1 and 1.0</td>
+</tr>
+<tr>
+<td><code>--admin-addr</code> (<code>0.0.0.0:8080</code>)</td>
+<td>Admin API, console, metrics, KEDA HTTP</td>
+</tr>
+<tr>
+<td><code>--grpc-addr</code> (<code>0.0.0.0:9090</code>)</td>
+<td>KEDA External Scaler; empty turns it off</td>
+</tr>
+<tr>
+<td><code>--max-connections</code> (10000)</td>
+<td>Connection limit</td>
+</tr>
+<tr>
+<td><code>--heartbeat-sec</code> (15) / <code>--max-heartbeat-sec</code> (600)</td>
+<td>Heartbeat proposed / largest accepted</td>
+</tr>
+<tr>
+<td><code>--frame-max</code> (131072)</td>
+<td>Negotiated <code>frame_max</code></td>
+</tr>
+<tr>
+<td><code>--sniffer-timeout-ms</code> (5000)</td>
+<td>Time to send the protocol header</td>
+</tr>
+</tbody>
+</table>
+<h2 id="storage">Storage<a class="anchor" href="#storage" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--data-dir</code> (<code>./data</code>)</td>
+<td>Where everything lives</td>
+</tr>
+<tr>
+<td><code>--storage-backend</code> (<code>fs_log</code>)</td>
+<td><code>fs_log</code>, <code>embedded_kv</code>, <code>hybrid</code>, <code>postgres</code> or <code>raft</code> (see <a href="storage.html">Storage</a>)</td>
+</tr>
+<tr>
+<td><code>--segment-max-bytes</code> (64 MiB)</td>
+<td>Default segment size</td>
+</tr>
+<tr>
+<td><code>--max-open-segments</code> (128)</td>
+<td>Open segment files per exchange (LRU)</td>
+</tr>
+<tr>
+<td><code>--max-batch-raw-bytes</code> (16 MiB)</td>
+<td>Largest write batch</td>
+</tr>
+<tr>
+<td><code>--disk-circuit-breaker-pct</code> (85)</td>
+<td>Refuse publishes above this disk usage; 101 turns it off</td>
+</tr>
+<tr>
+<td><code>--wal-snapshot-every</code> (10000)</td>
+<td>Queue state transitions between snapshots</td>
+</tr>
+<tr>
+<td><code>--cold-compaction-interval-ms</code> (30000)</td>
+<td>Background Zstd recompression rounds; 0 turns it off</td>
+</tr>
+<tr>
+<td><code>--replay-io-limit-mbps</code> (0)</td>
+<td>Throttle replays of history; 0 = unlimited</td>
+</tr>
+<tr>
+<td><code>--retention-interval-ms</code> (30000)</td>
+<td>How often <a href="retention.html">retention</a> runs</td>
+</tr>
+<tr>
+<td><code>--postgres-url</code>, <code>--pg-hot-pool</code> (16), <code>--pg-replay-pool</code> (4)</td>
+<td>PostgreSQL connector</td>
+</tr>
+<tr>
+<td><code>--s3-endpoint</code>, <code>--s3-bucket</code>, <code>--s3-region</code>, <code>--s3-access-key</code>, <code>--s3-secret-key</code></td>
+<td>S3 tiering of closed segments</td>
+</tr>
+<tr>
+<td><code>--tiering-keep-local-segments</code> (4)</td>
+<td>Closed segments kept on local disk</td>
+</tr>
+<tr>
+<td><code>--s3-ca-file</code></td>
+<td>CA to validate <code>https://</code> S3 endpoints</td>
+</tr>
+</tbody>
+</table>
+<h2 id="queues">Queues<a class="anchor" href="#queues" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--default-max-retries</code> (5)</td>
+<td>Default <code>x-max-retries</code></td>
+</tr>
+<tr>
+<td><code>--default-ack-timeout-ms</code> (30000)</td>
+<td>Default <code>x-ack-timeout-ms</code></td>
+</tr>
+<tr>
+<td><code>--default-prefetch</code> (1000)</td>
+<td>Limit used when a consumer asks for <code>prefetch_count=0</code></td>
+</tr>
+<tr>
+<td><code>--sweeper-interval-ms</code> (500)</td>
+<td>How often expired locks are checked</td>
+</tr>
+<tr>
+<td><code>--idempotency-cache-capacity</code> (100000)</td>
+<td>In-memory message ids per exchange</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security">Security<a class="anchor" href="#security" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--users-file</code></td>
+<td>Users, password hashes and permissions; turns on access control</td>
+</tr>
+<tr>
+<td><code>--username</code> / <code>--password</code> (<code>guest</code>/<code>guest</code>)</td>
+<td>The single user of development mode</td>
+</tr>
+<tr>
+<td><code>--tls-cert</code>, <code>--tls-key</code></td>
+<td>Turns on AMQPS and HTTPS for the admin</td>
+</tr>
+<tr>
+<td><code>--tls-client-ca</code></td>
+<td>Require client certificates (mutual TLS)</td>
+</tr>
+<tr>
+<td><code>--amqps-addr</code> (<code>0.0.0.0:5671</code>)</td>
+<td>AMQPS port</td>
+</tr>
+<tr>
+<td><code>--amqp-plain</code> (true)</td>
+<td>Keep the plain AMQP port when TLS is on</td>
+</tr>
+<tr>
+<td><code>--admin-tls</code> (true)</td>
+<td>Admin over HTTPS when TLS is on</td>
+</tr>
+</tbody>
+</table>
+<h2 id="backup">Backup<a class="anchor" href="#backup" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--backup-dir</code></td>
+<td>Root for <code>POST /admin/backup</code>; empty turns it off</td>
+</tr>
+<tr>
+<td><code>--restore-from</code>, <code>--restore-until-ms</code></td>
+<td>Restore at startup when there is no topology yet</td>
+</tr>
+</tbody>
+</table>
+<h2 id="clustering">Clustering<a class="anchor" href="#clustering" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--node-id</code>, <code>--advertise-amqp</code>, <code>--advertise-admin</code></td>
+<td>Identity and public addresses (PostgreSQL mode)</td>
+</tr>
+<tr>
+<td><code>--lease-ttl-ms</code> (10000) / <code>--lease-renew-ms</code> (3000)</td>
+<td>Leader lease (PostgreSQL mode)</td>
+</tr>
+<tr>
+<td><code>--raft-node-id</code>, <code>--raft-addr</code>, <code>--raft-peers</code></td>
+<td>Raft identity, address and peers (<code>id=raft@amqp@admin@grpc,...</code>)</td>
+</tr>
+<tr>
+<td><code>--raft-heartbeat-ms</code> (50)</td>
+<td>Raft heartbeat</td>
+</tr>
+<tr>
+<td><code>--raft-election-timeout-min-ms</code> / <code>-max-ms</code> (150 / 300)</td>
+<td>Election timeouts</td>
+</tr>
+<tr>
+<td><code>--raft-snapshot-every</code> (50000)</td>
+<td>Log entries between snapshots</td>
+</tr>
+<tr>
+<td><code>--raft-local-mode</code> (<code>fs_log</code>)</td>
+<td>Local storage of each replica</td>
+</tr>
+<tr>
+<td><code>--raft-groups</code> (1)</td>
+<td>More than 1 = <a href="multi-raft.html">Multi-Raft</a></td>
+</tr>
+<tr>
+<td><code>--raft-default-group</code> (0)</td>
+<td>Group of names without a hash tag</td>
+</tr>
+<tr>
+<td><code>--raft-replicas</code> (0 = all)</td>
+<td>Replicas per group (partial replicas)</td>
+</tr>
+<tr>
+<td><code>--raft-cache-budget-mb</code> (256) / <code>--raft-event-cache-mb</code> (64)</td>
+<td>Memory budget</td>
+</tr>
+<tr>
+<td><code>--raft-balance-interval-ms</code> (3000)</td>
+<td>Leader balancing</td>
+</tr>
+<tr>
+<td><code>--raft-resync-check-ms</code> (10000)</td>
+<td>Replica integrity check; 0 turns off automatic resync</td>
+</tr>
+</tbody>
+</table>
+<h2 id="offline-commands">Offline commands<a class="anchor" href="#offline-commands" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code>guaramq<span class="w"> </span>hash-password<span class="w"> </span>&lt;password&gt;<span class="w">                 </span><span class="c1"># hash for --users-file</span>
+guaramq<span class="w"> </span>backup<span class="w"> </span>--to<span class="w"> </span>&lt;dir&gt;<span class="w"> </span><span class="o">[</span>storage<span class="w"> </span>options<span class="o">]</span><span class="w">      </span><span class="c1"># broker stopped</span>
+guaramq<span class="w"> </span>restore<span class="w"> </span>--from<span class="w"> </span>&lt;dir&gt;<span class="w"> </span><span class="o">[</span>--until-ms<span class="w"> </span>&lt;ms&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>storage<span class="w"> </span>options<span class="o">]</span>
+</code></pre></div></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/configuration.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="consumer-middleware.html"><span>Previous</span>Python consumer middleware</a><a class="next" href="storage.html"><span>Next</span>Storage backends</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#network">Network</a></li><li><a href="#storage">Storage</a></li><li><a href="#queues">Queues</a></li><li><a href="#security">Security</a></li><li><a href="#backup">Backup</a></li><li><a href="#clustering">Clustering</a></li><li><a href="#offline-commands">Offline commands</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

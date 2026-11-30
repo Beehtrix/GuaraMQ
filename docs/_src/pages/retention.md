@@ -1,0 +1,41 @@
+# Retention
+
+Logs grow forever unless you tell them not to. Retention deletes old events, by time or by size.
+
+```python
+ch.exchange_declare("metrics", "direct", durable=True, arguments={
+    "x-retention-ms": 7 * 24 * 3600 * 1000,      # keep a week
+    "x-retention-bytes": 50 * 1024 ** 3,          # and at most ~50 GB
+})
+```
+
+You can also change it at runtime:
+
+```bash
+curl -X PATCH localhost:8080/admin/exchanges/metrics/config \
+     -H 'content-type: application/json' -d '{"x-retention-ms": 86400000}'
+```
+
+## Safe by default
+
+| Argument | Effect |
+|---|---|
+| `x-retention-ms` | Delete events written longer ago than this |
+| `x-retention-bytes` | Keep the log below this size (closed segments) |
+| `x-retention-force` | `false` (default): never delete what some queue still needs. `true`: delete anyway, like Kafka, and queues drop the pointers |
+
+With the default, an event that is still pending, in flight, waiting behind a quarantine or sitting in a DLQ is never deleted. A slow consumer holds the log back instead of losing data. With `x-retention-force: true` the limit wins.
+
+## Details that matter
+
+- Retention runs every `--retention-interval-ms` (30 s) on the leader and always keeps the newest event, so offsets keep counting from it.
+- On `fs_log` it deletes whole segments (including their copy on S3); on `embedded_kv` and PostgreSQL, events.
+- Versions of deleted events stay known: the version control never reuses a version, and a retry of a deleted event is still not a new event.
+- In Raft modes the cut is replicated: every replica deletes the same range.
+- Reading below the start of the log skips to it. Deleted on purpose is not data loss.
+- The web console shows where each log starts.
+
+!!! note
+    Retention is by time or size. Per-aggregate retention ("keep the last N events of each aggregate") and key compaction are not there yet.
+
+Next: [streams and consumer groups](streams.html).

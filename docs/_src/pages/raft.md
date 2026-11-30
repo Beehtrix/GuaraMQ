@@ -1,0 +1,47 @@
+# Raft
+
+A cluster of 3 or 5 nodes, each with its own local storage, replicated with Raft. No external database.
+
+## Starting a cluster
+
+Every node gets the full peer list, in the format `id=raft_addr@amqp_addr@admin_addr@grpc_addr`. Three nodes on one machine:
+
+```bash
+PEERS="1=127.0.0.1:7001@127.0.0.1:5672@127.0.0.1:8080@127.0.0.1:9090,\
+2=127.0.0.1:7002@127.0.0.1:5673@127.0.0.1:8081@127.0.0.1:9091,\
+3=127.0.0.1:7003@127.0.0.1:5674@127.0.0.1:8082@127.0.0.1:9092"
+
+for i in 1 2 3; do
+  ./target/release/guaramq --storage-backend raft --raft-node-id $i --raft-peers "$PEERS" \
+    --raft-addr 127.0.0.1:700$i --amqp-addr 127.0.0.1:567$((1 + i)) \
+    --admin-addr 127.0.0.1:808$((i - 1)) --grpc-addr 127.0.0.1:909$((i - 1)) \
+    --data-dir ./data/n$i &
+done
+```
+
+Connect to any node: the ones that are not the leader forward AMQP and admin traffic to the leader.
+
+```bash
+curl localhost:8081/admin/cluster        # {"leader_node_id": "1", "leader_epoch": 1}
+```
+
+## How it behaves
+
+- **Writes need a quorum.** 2 of 3, or 3 of 5. Without a quorum, publishes wait instead of being confirmed and lost later.
+- **Pre-Vote.** A node that was isolated cannot disturb a healthy leader when it comes back.
+- **Fail-stop on leadership loss.** A leader that loses its term exits (code 75) and comes back as a follower. Let your supervisor restart it.
+- **Lagging followers catch up by snapshot.** Snapshots carry a manifest (topology, queue states, log heads), never the events. The lagging node pulls only the events it is missing, in chunks, from the others.
+- **Retention is replicated.** Every replica deletes the same range.
+
+## Tuning
+
+| Option | Default |
+|---|---|
+| `--raft-heartbeat-ms` | 50 |
+| `--raft-election-timeout-min-ms` / `-max-ms` | 150 / 300 |
+| `--raft-snapshot-every` | 50000 entries |
+| `--raft-local-mode` | `fs_log` (also `embedded_kv`, `hybrid`) |
+
+On a busy or noisy network, raise the election timeouts before anything else.
+
+Adding and removing nodes at runtime, and repairing a broken replica, are in [Membership and resync](membership.html).

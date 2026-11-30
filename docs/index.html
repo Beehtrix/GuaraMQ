@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuaraMQ Documentation | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details open><summary>Getting started</summary><ul><li><a href="index.html" class="on" aria-current="page">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Getting started</div>
+    <article><div class="hero"><img src="assets/logo-full.png" alt="GuaraMQ logo"><div>
+<h1>GuaraMQ Documentation</h1>
+<p class="lead">A message broker focused on Event Sourcing, compatible with <strong>Pika (AMQP 0-9-1)</strong> and <strong>AMQP 1.0</strong>.</p>
+</div></div>
+
+<p>GuaraMQ is inspired by RabbitMQ and Kafka. Exchanges store every message as a log, and queues are pointers to the data stored in the exchange.</p>
+<blockquote>
+<p>yes, the data is not duplicated in every queue like a fanout ;)</p>
+</blockquote>
+<p>It also manages aggregates for you: events of the same aggregate (an order, an account, a user) are delivered in order, one at a time, while different aggregates are processed in parallel by as many consumers as you want.</p>
+<h2 id="why-guaramq">Why GuaraMQ<a class="anchor" href="#why-guaramq" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Your RabbitMQ client already works.</strong> Pika, any AMQP 0-9-1 client, and AMQP 1.0 clients connect on the same port.</li>
+<li><strong>Every exchange is a log.</strong> Replay history into a new queue, browse old events, read the exchange as a stream like Kafka.</li>
+<li><strong>Ordering per aggregate, parallelism across aggregates.</strong> No more "one consumer per queue so the order does not break".</li>
+<li><strong>Optimistic versioning built in.</strong> Publish with <code>x-expected-version</code> and the broker refuses a stale write.</li>
+<li><strong>Exactly-once processing when you need it.</strong> AMQP transactions make consume → process → publish atomic.</li>
+<li><strong>Runs alone or as a cluster.</strong> A single binary on your laptop, or Raft / Multi-Raft with 3 to 5 nodes.</li>
+</ul>
+<h2 id="where-to-start">Where to start<a class="anchor" href="#where-to-start" title="Permanent link">#</a></h2>
+<div class="cards">
+<a class="card" href="install.html"><strong>Installation</strong><span>Build it, run it, open the ports.</span></a>
+<a class="card" href="tutorial.html"><strong>Tutorial</strong><span>Publish and consume your first events with Python.</span></a>
+<a class="card" href="exchanges.html"><strong>Concepts</strong><span>Exchanges as logs, queues as pointers, aggregates.</span></a>
+<a class="card" href="streams.html"><strong>Streams</strong><span>Consumer groups with offsets kept by the server.</span></a>
+<a class="card" href="clustering.html"><strong>Clustering</strong><span>PostgreSQL lease, Raft and Multi-Raft.</span></a>
+<a class="card" href="arguments.html"><strong>Reference</strong><span>Every argument, header and endpoint.</span></a>
+</div>
+
+<h2 id="the-30-second-version">The 30-second version<a class="anchor" href="#the-30-second-version" title="Permanent link">#</a></h2>
+<pre class="mermaid">flowchart LR
+    P[Publisher] --&gt;|publishes| X[Exchange]
+    X --&gt;|fsync| L[(Log in files&lt;br/&gt;segments on disk)]
+    X --&gt;|pointer: offset| Q1[Queue billing]
+    X --&gt;|pointer: offset| Q2[Queue audit]
+    Q1 --&gt;|delivers| C1[Consumer]
+    Q2 --&gt;|delivers| C2[Consumer]
+    L -.-&gt;|reads the event by offset| C1
+    L -.-&gt;|reads the event by offset| C2
+</pre>
+
+<p>The publisher sends the event to the exchange, which writes it to the log (with fsync) and only then confirms. Queues store only the event's offset in the log; at delivery time, the event is read straight from the file. That is why a message routed to 10 queues takes up space only once.</p>
+<p>Ports: <strong>5672</strong> AMQP, <strong>8080</strong> admin, web console, KEDA and Prometheus, <strong>9090</strong> KEDA External Scaler (gRPC).</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/index.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><span></span><a class="next" href="install.html"><span>Next</span>Installation</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#why-guaramq">Why GuaraMQ</a></li><li><a href="#where-to-start">Where to start</a></li><li><a href="#the-30-second-version">The 30-second version</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+<script type="module" src="assets/mermaid-init.js"></script>
+</body>
+</html>

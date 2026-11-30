@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arguments and headers | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details open><summary>Reference</summary><ul><li><a href="arguments.html" class="on" aria-current="page">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Reference</div>
+    <article><h1 id="arguments-and-headers">Arguments and headers<a class="anchor" href="#arguments-and-headers" title="Permanent link">#</a></h1>
+<p>Everything GuaraMQ adds to AMQP, in one place.</p>
+<h2 id="message-headers-publishing">Message headers (publishing)<a class="anchor" href="#message-headers-publishing" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Type</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-aggregate-id</code></td>
+<td>string</td>
+<td>The event's aggregate. Required unless the exchange has <code>x-require-aggregate-id: false</code></td>
+</tr>
+<tr>
+<td><code>x-expected-version</code></td>
+<td>integer ≥ 0</td>
+<td>Accept only if the aggregate is at this version (it becomes version + 1)</td>
+</tr>
+<tr>
+<td><code>x-message-id</code></td>
+<td>string</td>
+<td>Idempotency key; the AMQP <code>message_id</code> property works too</td>
+</tr>
+</tbody>
+</table>
+<h2 id="delivery-headers">Delivery headers<a class="anchor" href="#delivery-headers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-aggregate-id</code></td>
+<td>The aggregate (absent for events without one)</td>
+</tr>
+<tr>
+<td><code>x-event-version</code></td>
+<td>The event's version in the aggregate</td>
+</tr>
+<tr>
+<td><code>x-global-offset</code></td>
+<td>The event's offset in the exchange log (per partition)</td>
+</tr>
+<tr>
+<td><code>x-lock-epoch</code></td>
+<td>Fencing token: <code>(leader_epoch &lt;&lt; 32) \| sequence</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="dead-letter-copy-headers">Dead-letter copy headers<a class="anchor" href="#dead-letter-copy-headers" title="Permanent link">#</a></h2>
+<p>On the copy published to <code>x-dead-letter-exchange</code>: <code>x-original-queue</code>, <code>x-original-exchange</code>, <code>x-dlq-reason</code>, <code>x-retry-count</code>, <code>x-failed-at</code>.</p>
+<h2 id="exchange-arguments">Exchange arguments<a class="anchor" href="#exchange-arguments" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Default</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-partitions</code></td>
+<td>1</td>
+<td>Split into N logs, 1 to 256 (<a href="partitions.html">Partitions</a>)</td>
+</tr>
+<tr>
+<td><code>x-require-aggregate-id</code></td>
+<td><code>true</code></td>
+<td><code>false</code> lets events without an aggregate through a lock-free lane</td>
+</tr>
+<tr>
+<td><code>x-storage-backend</code></td>
+<td>broker mode</td>
+<td><code>fs_log</code>, <code>embedded_kv</code> or <code>postgres</code></td>
+</tr>
+<tr>
+<td><code>x-segment-max-bytes</code></td>
+<td>64 MiB</td>
+<td>Segment size</td>
+</tr>
+<tr>
+<td><code>x-compression-codec</code></td>
+<td>—</td>
+<td><code>none</code>, <code>lz4</code>, <code>zstd</code></td>
+</tr>
+<tr>
+<td><code>x-compression-min-batch-bytes</code></td>
+<td>—</td>
+<td>Smaller batches are not compressed</td>
+</tr>
+<tr>
+<td><code>x-cold-compression-codec</code>, <code>x-cold-compression-level</code></td>
+<td>—</td>
+<td>Background recompression of closed segments</td>
+</tr>
+<tr>
+<td><code>x-retention-ms</code></td>
+<td>—</td>
+<td>Delete events older than this (<a href="retention.html">Retention</a>)</td>
+</tr>
+<tr>
+<td><code>x-retention-bytes</code></td>
+<td>—</td>
+<td>Keep the log below this size</td>
+</tr>
+<tr>
+<td><code>x-retention-force</code></td>
+<td><code>false</code></td>
+<td>Delete even what queues still need</td>
+</tr>
+<tr>
+<td><code>x-idempotency-window-ms</code></td>
+<td>3600000</td>
+<td>How long message ids are remembered; <code>0</code> turns it off</td>
+</tr>
+</tbody>
+</table>
+<p>Codec, segment and retention arguments can change at runtime with <code>PATCH /admin/exchanges/{name}/config</code>.</p>
+<h2 id="queue-arguments">Queue arguments<a class="anchor" href="#queue-arguments" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Default</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-max-retries</code></td>
+<td>5</td>
+<td>Deliveries before dead-lettering</td>
+</tr>
+<tr>
+<td><code>x-ack-timeout-ms</code></td>
+<td>30000</td>
+<td>Lock duration before redelivery</td>
+</tr>
+<tr>
+<td><code>x-dispatch-mode</code></td>
+<td><code>dynamic</code></td>
+<td><code>dynamic</code> or <code>sticky</code></td>
+</tr>
+<tr>
+<td><code>x-dead-letter-exchange</code></td>
+<td>—</td>
+<td>Exchange that gets a copy of dead letters</td>
+</tr>
+<tr>
+<td><code>x-dead-letter-routing-key</code></td>
+<td>original</td>
+<td>Routing key of the copy</td>
+</tr>
+<tr>
+<td><code>x-dlq-policy</code></td>
+<td><code>cascade-aggregate</code></td>
+<td><code>cascade-aggregate</code> or <code>message-only</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="binding-arguments">Binding arguments<a class="anchor" href="#binding-arguments" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-replay-from</code></td>
+<td>Start the binding at this offset (replays history)</td>
+</tr>
+<tr>
+<td><code>x-match</code></td>
+<td>Headers exchange: <code>all</code> or <code>any</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="consume-arguments">Consume arguments<a class="anchor" href="#consume-arguments" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-stream-offset</code></td>
+<td>Read the exchange log: <code>first</code>, <code>last</code>, <code>next</code>, an offset or a timestamp (<a href="streams.html">Streams</a>)</td>
+</tr>
+<tr>
+<td><code>x-consumer-group</code></td>
+<td>Read the exchange log as a group, with the position kept by the server</td>
+</tr>
+</tbody>
+</table></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/arguments.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="membership.html"><span>Previous</span>Membership and resync</a><a class="next" href="admin-api.html"><span>Next</span>Admin HTTP API</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#message-headers-publishing">Message headers (publishing)</a></li><li><a href="#delivery-headers">Delivery headers</a></li><li><a href="#dead-letter-copy-headers">Dead-letter copy headers</a></li><li><a href="#exchange-arguments">Exchange arguments</a></li><li><a href="#queue-arguments">Queue arguments</a></li><li><a href="#binding-arguments">Binding arguments</a></li><li><a href="#consume-arguments">Consume arguments</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

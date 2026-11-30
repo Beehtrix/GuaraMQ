@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring and autoscaling | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html" class="on" aria-current="page">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Operations</div>
+    <article><h1 id="monitoring-and-autoscaling">Monitoring and autoscaling<a class="anchor" href="#monitoring-and-autoscaling" title="Permanent link">#</a></h1>
+<h2 id="prometheus">Prometheus<a class="anchor" href="#prometheus" title="Permanent link">#</a></h2>
+<p>Scrape <code>http://&lt;broker&gt;:8080/metrics</code>. The ones worth a dashboard:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>broker_queue_messages_ready</code></td>
+<td>Events waiting to be delivered</td>
+</tr>
+<tr>
+<td><code>broker_queue_in_flight</code></td>
+<td>Events delivered and not acked yet</td>
+</tr>
+<tr>
+<td><code>broker_queue_active_aggregates</code></td>
+<td>Aggregates with pending or in-flight work</td>
+</tr>
+<tr>
+<td><code>broker_queue_consumers</code></td>
+<td>Consumers per queue</td>
+</tr>
+<tr>
+<td><code>broker_queue_max_aggregate_depth</code></td>
+<td>Deepest sub-queue (hot key detector)</td>
+</tr>
+<tr>
+<td><code>broker_queue_quarantined_aggregates</code></td>
+<td>Aggregates stopped by a dead letter</td>
+</tr>
+<tr>
+<td><code>broker_queue_draining_aggregates</code></td>
+<td>Aggregates being redriven</td>
+</tr>
+<tr>
+<td><code>broker_queue_dlq_pointers</code></td>
+<td>Events in the DLQ</td>
+</tr>
+<tr>
+<td><code>broker_queue_dead_lettered_total</code></td>
+<td>Dead letters since start</td>
+</tr>
+<tr>
+<td><code>broker_exchange_lost_ranges</code></td>
+<td>Missing log ranges (see <a href="integrity.html">Log integrity</a>)</td>
+</tr>
+<tr>
+<td><code>broker_exchange_writes_blocked</code></td>
+<td>Exchanges refusing writes until an operator decides</td>
+</tr>
+<tr>
+<td><code>broker_disk_usage_pct</code>, <code>broker_disk_circuit_breaker_tripped</code></td>
+<td>Disk</td>
+</tr>
+<tr>
+<td><code>broker_leader_epoch</code></td>
+<td>Current leadership epoch</td>
+</tr>
+<tr>
+<td><code>broker_raft_group_leader</code>, <code>broker_raft_group_term</code>, <code>broker_raft_groups_led</code></td>
+<td>Raft groups</td>
+</tr>
+<tr>
+<td><code>broker_router_forwarded_total</code>, <code>broker_router_resubscribed_total</code></td>
+<td>Multi-Raft routing</td>
+</tr>
+</tbody>
+</table>
+<p>Alert on <code>broker_queue_quarantined_aggregates &gt; 0</code> and on <code>broker_exchange_writes_blocked &gt; 0</code>: both mean someone is waiting.</p>
+<h2 id="keda">KEDA<a class="anchor" href="#keda" title="Permanent link">#</a></h2>
+<p>Scale consumers on <strong>active aggregates</strong>, not on message counts. An aggregate is processed by one consumer at a time, so 10,000 events of one aggregate need one consumer, not 50.</p>
+<div class="hl"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">keda.sh/v1alpha1</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ScaledObject</span>
+<span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">billing-consumer</span>
+<span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">scaleTargetRef</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">billing-worker</span>
+<span class="w">  </span><span class="nt">minReplicaCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">  </span><span class="nt">maxReplicaCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span>
+<span class="w">  </span><span class="nt">triggers</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metrics-api</span>
+<span class="w">      </span><span class="nt">metadata</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;http://guaramq:8080/keda/queues/billing&quot;</span>
+<span class="w">        </span><span class="nt">valueLocation</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;active_aggregates&quot;</span>
+<span class="w">        </span><span class="nt">targetValue</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;5&quot;</span><span class="w">            </span><span class="c1"># match the consumers&#39; prefetch_count</span>
+<span class="w">        </span><span class="nt">activationTargetValue</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;1&quot;</span>
+</code></pre></div>
+
+<p>For instant scale-from-zero, use the gRPC External Scaler on port 9090 (<code>type: external-push</code>, <code>scalerAddress: guaramq:9090</code>, <code>queue: billing</code>). KEDA's <code>rabbitmq</code> scaler also works: GuaraMQ answers the subset of the RabbitMQ management API it uses (<code>/api/queues/{vhost}/{name}</code>), with <code>messages_ready</code> reporting active aggregates.</p>
+<h2 id="health">Health<a class="anchor" href="#health" title="Permanent link">#</a></h2>
+<p><code>GET /health</code> answers <code>ok</code> and needs no login. Use it for liveness probes.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/monitoring.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="console.html"><span>Previous</span>Web console</a><a class="next" href="backup.html"><span>Next</span>Backup and restore</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#prometheus">Prometheus</a></li><li><a href="#keda">KEDA</a></li><li><a href="#health">Health</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

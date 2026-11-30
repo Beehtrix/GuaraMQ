@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMQP 0-9-1 (Pika) | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details open><summary>Clients and protocols</summary><ul><li><a href="amqp091.html" class="on" aria-current="page">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Clients and protocols</div>
+    <article><h1 id="amqp-0-9-1-pika">AMQP 0-9-1 (Pika)<a class="anchor" href="#amqp-0-9-1-pika" title="Permanent link">#</a></h1>
+<p>GuaraMQ speaks AMQP 0-9-1, so Pika and other RabbitMQ clients connect without changes. The broker detects the protocol on port 5672 (AMQP 1.0 uses the same port).</p>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
+
+<span class="n">params</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="mi">5672</span><span class="p">,</span>
+                                   <span class="n">credentials</span><span class="o">=</span><span class="n">pika</span><span class="o">.</span><span class="n">PlainCredentials</span><span class="p">(</span><span class="s2">&quot;guest&quot;</span><span class="p">,</span> <span class="s2">&quot;guest&quot;</span><span class="p">),</span>
+                                   <span class="n">heartbeat</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 id="what-is-supported">What is supported<a class="anchor" href="#what-is-supported" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exchanges</td>
+<td><code>direct</code>, <code>fanout</code>, <code>topic</code>, <code>headers</code>; declare, delete, passive declare</td>
+</tr>
+<tr>
+<td>Queues</td>
+<td>declare (durable, exclusive, auto-delete, server-named), bind, unbind, purge, delete</td>
+</tr>
+<tr>
+<td>Publishing</td>
+<td><code>basic.publish</code>, <code>mandatory</code> + <code>basic.return</code>, publisher confirms (<code>confirm.select</code>)</td>
+</tr>
+<tr>
+<td>Consuming</td>
+<td><code>basic.consume</code>, <code>basic.qos</code>, <code>basic.ack</code>, <code>basic.nack</code>, <code>basic.reject</code>, <code>basic.recover</code>, <code>basic.cancel</code></td>
+</tr>
+<tr>
+<td>Transactions</td>
+<td><code>tx.select</code>, <code>tx.commit</code>, <code>tx.rollback</code> (see <a href="transactions.html">Transactions</a>)</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>SASL PLAIN, TLS (AMQPS) and mutual TLS</td>
+</tr>
+<tr>
+<td>Heartbeats</td>
+<td>negotiated; a connection with heartbeat 0 is refused</td>
+</tr>
+</tbody>
+</table>
+<p>Not supported: <code>basic.get</code> and exchange-to-exchange bindings.</p>
+<h2 id="control-headers">Control headers<a class="anchor" href="#control-headers" title="Permanent link">#</a></h2>
+<p>Everything GuaraMQ-specific travels in headers you already know how to send:</p>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>When publishing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-aggregate-id</code></td>
+<td>The aggregate of the event (required unless the exchange says otherwise)</td>
+</tr>
+<tr>
+<td><code>x-expected-version</code></td>
+<td>Optimistic version check</td>
+</tr>
+<tr>
+<td><code>x-message-id</code></td>
+<td>Idempotency key (the AMQP <code>message_id</code> property works too)</td>
+</tr>
+</tbody>
+</table>
+<p>And on delivery you get <code>x-event-version</code>, <code>x-global-offset</code> and <code>x-lock-epoch</code>. The full list is in <a href="arguments.html">Arguments and headers</a>.</p>
+<h2 id="errors-you-may-see">Errors you may see<a class="anchor" href="#errors-you-may-see" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What the client gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stale <code>x-expected-version</code></td>
+<td><code>basic.nack</code> (with confirms)</td>
+</tr>
+<tr>
+<td>Missing <code>x-aggregate-id</code></td>
+<td><code>basic.nack</code> (with confirms), or the channel closes without them</td>
+</tr>
+<tr>
+<td>Publishing to an exchange that does not exist</td>
+<td>Channel closes with 404</td>
+</tr>
+<tr>
+<td>No permission</td>
+<td>Channel closes with 403</td>
+</tr>
+<tr>
+<td>A precondition (bad argument, tx + confirm on one channel...)</td>
+<td>Channel closes with 406</td>
+</tr>
+<tr>
+<td>Disk almost full (circuit breaker)</td>
+<td>Publishes are refused until there is space again</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Turn on publisher confirms. A confirm from GuaraMQ means the event is on disk, or committed by the cluster quorum.</p>
+</div>
+<p>Next: <a href="amqp10.html">AMQP 1.0</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/amqp091.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="transactions.html"><span>Previous</span>Transactions</a><a class="next" href="amqp10.html"><span>Next</span>AMQP 1.0</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#what-is-supported">What is supported</a></li><li><a href="#control-headers">Control headers</a></li><li><a href="#errors-you-may-see">Errors you may see</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

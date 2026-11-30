@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dead letters and redrive | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details open><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html" class="on" aria-current="page">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Concepts</div>
+    <article><h1 id="dead-letters-and-redrive">Dead letters and redrive<a class="anchor" href="#dead-letters-and-redrive" title="Permanent link">#</a></h1>
+<p>Some events just do not work: a bug, bad data, a dependency that is down for hours. After <code>x-max-retries</code> deliveries (or a <code>basic.reject</code>), the event becomes a dead letter.</p>
+<h2 id="quarantine-why-the-aggregate-stops">Quarantine: why the aggregate stops<a class="anchor" href="#quarantine-why-the-aggregate-stops" title="Permanent link">#</a></h2>
+<p>Here is the Event Sourcing catch: if event 5 of <code>order-42</code> failed, delivering event 6 would apply changes on top of a state that never got event 5. So by default the whole aggregate goes into <strong>quarantine</strong>:</p>
+<ul>
+<li>event 5 goes to the DLQ;</li>
+<li>events 6, 7, ... of <code>order-42</code>, including future ones, wait in the DLQ too, in order;</li>
+<li>every other aggregate keeps flowing normally.</li>
+</ul>
+<p>That is the <code>cascade-aggregate</code> policy (default). If your events are independent, use <code>x-dlq-policy: message-only</code>: only the failed event is moved and the aggregate continues with the next one.</p>
+<h2 id="the-dlq-stores-pointers-too">The DLQ stores pointers too<a class="anchor" href="#the-dlq-stores-pointers-too" title="Permanent link">#</a></h2>
+<p>Dead letters are pointers to the log, like everything else, with the reason, the retry count and the time. The reasons are <code>max_retries_exceeded</code>, <code>rejected_no_requeue</code>, <code>ack_timeout</code> and <code>preceding_event_dead_lettered</code> (an event that waited behind a quarantined one). If you set <code>x-dead-letter-exchange</code>, a copy of the event is also published there, with these headers:</p>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-original-queue</code></td>
+<td>The queue where it died</td>
+</tr>
+<tr>
+<td><code>x-original-exchange</code></td>
+<td>The exchange it came from</td>
+</tr>
+<tr>
+<td><code>x-dlq-reason</code></td>
+<td>Why</td>
+</tr>
+<tr>
+<td><code>x-retry-count</code></td>
+<td>How many deliveries</td>
+</tr>
+<tr>
+<td><code>x-failed-at</code></td>
+<td>When (AMQP timestamp)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="redrive">Redrive<a class="anchor" href="#redrive" title="Permanent link">#</a></h2>
+<p>Fixed the bug? Redrive the aggregate (or the whole queue):</p>
+<div class="hl"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/admin/queues/billing/redrive<span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>-H<span class="w"> </span><span class="s1">&#39;content-type: application/json&#39;</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;{&quot;aggregate_id&quot;: &quot;order-42&quot;}&#39;</span>
+</code></pre></div>
+
+<p>The aggregate goes to <code>draining</code> state: its dead events are delivered again, in order, and once the DLQ is empty for it, it is back to normal. Without <code>aggregate_id</code>, every quarantined aggregate of the queue is redriven.</p>
+<p>The <a href="console.html">web console</a> shows the DLQ of each queue with reasons, and has a redrive button per aggregate.</p>
+<h2 id="metrics-to-watch">Metrics to watch<a class="anchor" href="#metrics-to-watch" title="Permanent link">#</a></h2>
+<p><code>broker_queue_quarantined_aggregates</code>, <code>broker_queue_dlq_pointers</code> and <code>broker_queue_dead_lettered_total</code> (see <a href="monitoring.html">Monitoring</a>). A quarantined aggregate means a customer waiting, so alert on it.</p>
+<p>Next: <a href="idempotency.html">idempotent publishing</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/dead-letters.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="delivery.html"><span>Previous</span>Delivery and acknowledgements</a><a class="next" href="idempotency.html"><span>Next</span>Idempotent publishing</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#quarantine-why-the-aggregate-stops">Quarantine: why the aggregate stops</a></li><li><a href="#the-dlq-stores-pointers-too">The DLQ stores pointers too</a></li><li><a href="#redrive">Redrive</a></li><li><a href="#metrics-to-watch">Metrics to watch</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>

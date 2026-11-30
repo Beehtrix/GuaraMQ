@@ -1,0 +1,54 @@
+# Monitoring and autoscaling
+
+## Prometheus
+
+Scrape `http://<broker>:8080/metrics`. The ones worth a dashboard:
+
+| Metric | What |
+|---|---|
+| `broker_queue_messages_ready` | Events waiting to be delivered |
+| `broker_queue_in_flight` | Events delivered and not acked yet |
+| `broker_queue_active_aggregates` | Aggregates with pending or in-flight work |
+| `broker_queue_consumers` | Consumers per queue |
+| `broker_queue_max_aggregate_depth` | Deepest sub-queue (hot key detector) |
+| `broker_queue_quarantined_aggregates` | Aggregates stopped by a dead letter |
+| `broker_queue_draining_aggregates` | Aggregates being redriven |
+| `broker_queue_dlq_pointers` | Events in the DLQ |
+| `broker_queue_dead_lettered_total` | Dead letters since start |
+| `broker_exchange_lost_ranges` | Missing log ranges (see [Log integrity](integrity.html)) |
+| `broker_exchange_writes_blocked` | Exchanges refusing writes until an operator decides |
+| `broker_disk_usage_pct`, `broker_disk_circuit_breaker_tripped` | Disk |
+| `broker_leader_epoch` | Current leadership epoch |
+| `broker_raft_group_leader`, `broker_raft_group_term`, `broker_raft_groups_led` | Raft groups |
+| `broker_router_forwarded_total`, `broker_router_resubscribed_total` | Multi-Raft routing |
+
+Alert on `broker_queue_quarantined_aggregates > 0` and on `broker_exchange_writes_blocked > 0`: both mean someone is waiting.
+
+## KEDA
+
+Scale consumers on **active aggregates**, not on message counts. An aggregate is processed by one consumer at a time, so 10,000 events of one aggregate need one consumer, not 50.
+
+```yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: billing-consumer
+spec:
+  scaleTargetRef:
+    name: billing-worker
+  minReplicaCount: 0
+  maxReplicaCount: 20
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: "http://guaramq:8080/keda/queues/billing"
+        valueLocation: "active_aggregates"
+        targetValue: "5"            # match the consumers' prefetch_count
+        activationTargetValue: "1"
+```
+
+For instant scale-from-zero, use the gRPC External Scaler on port 9090 (`type: external-push`, `scalerAddress: guaramq:9090`, `queue: billing`). KEDA's `rabbitmq` scaler also works: GuaraMQ answers the subset of the RabbitMQ management API it uses (`/api/queues/{vhost}/{name}`), with `messages_ready` reporting active aggregates.
+
+## Health
+
+`GET /health` answers `ok` and needs no login. Use it for liveness probes.

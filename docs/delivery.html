@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery and acknowledgements | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details open><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html" class="on" aria-current="page">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Concepts</div>
+    <article><h1 id="delivery-and-acknowledgements">Delivery and acknowledgements<a class="anchor" href="#delivery-and-acknowledgements" title="Permanent link">#</a></h1>
+<p>GuaraMQ is <strong>at-least-once</strong>. An event can be delivered again after a consumer crash, a lost ack, a lock timeout or a leader change. That is normal, and the broker tells you when it happens.</p>
+<h2 id="acks-nacks-and-timeouts">Acks, nacks and timeouts<a class="anchor" href="#acks-nacks-and-timeouts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>You do</th>
+<th>The broker does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>basic.ack</code></td>
+<td>Moves the aggregate forward; the next event of it can be delivered</td>
+</tr>
+<tr>
+<td><code>basic.nack(requeue=True)</code></td>
+<td>Delivers the event again (counts as a retry)</td>
+</tr>
+<tr>
+<td><code>basic.nack(requeue=False)</code> / <code>basic.reject</code></td>
+<td>Sends the event to the dead letters right away</td>
+</tr>
+<tr>
+<td>Nothing for <code>x-ack-timeout-ms</code></td>
+<td>Takes the event back and delivers it again (counts as a retry)</td>
+</tr>
+<tr>
+<td>Channel or connection closes</td>
+<td>Unacked events go back right away</td>
+</tr>
+</tbody>
+</table>
+<p>After <code>x-max-retries</code> deliveries the event is dead-lettered (see <a href="dead-letters.html">Dead letters and redrive</a>).</p>
+<h2 id="headers-on-every-delivery">Headers on every delivery<a class="anchor" href="#headers-on-every-delivery" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-aggregate-id</code></td>
+<td>The aggregate</td>
+</tr>
+<tr>
+<td><code>x-event-version</code></td>
+<td>The event's version inside the aggregate</td>
+</tr>
+<tr>
+<td><code>x-global-offset</code></td>
+<td>The event's position in the exchange log</td>
+</tr>
+<tr>
+<td><code>x-lock-epoch</code></td>
+<td>Fencing token of this delivery (see below)</td>
+</tr>
+</tbody>
+</table>
+<p>A delivery that is a retry comes with the AMQP <code>redelivered</code> flag set.</p>
+<h2 id="zombie-consumers-and-x-lock-epoch">Zombie consumers and <code>x-lock-epoch</code><a class="anchor" href="#zombie-consumers-and-x-lock-epoch" title="Permanent link">#</a></h2>
+<p>Picture this: a consumer freezes for a long GC pause, its lock times out, the event goes to another consumer, and then the first one wakes up and acks. Who wins?</p>
+<p>Each delivery carries a fencing token, <code>x-lock-epoch = (leader_epoch &lt;&lt; 32) | sequence</code>. An ack with a stale token is ignored, so a zombie consumer cannot settle work it no longer owns. If your consumer writes to a database, store the token with your progress and reject writes with an older one. The <a href="consumer-middleware.html">Python consumer middleware</a> does exactly that.</p>
+<h2 id="deduplicating-on-the-consumer-side">Deduplicating on the consumer side<a class="anchor" href="#deduplicating-on-the-consumer-side" title="Permanent link">#</a></h2>
+<p>Because ordering is per aggregate, deduplication is cheap: keep the last processed version of each aggregate and ignore anything with a version less than or equal to it.</p>
+<div class="hl"><pre><span></span><code><span class="n">last</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">last_version</span><span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">])</span>
+<span class="k">if</span> <span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-event-version&quot;</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">last</span><span class="p">:</span>
+    <span class="n">ch</span><span class="o">.</span><span class="n">basic_ack</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">delivery_tag</span><span class="p">)</span>   <span class="c1"># already done, just ack</span>
+    <span class="k">return</span>
+</code></pre></div>
+
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>If you need the output of processing to be published exactly once (consume → process → publish), use <a href="transactions.html">transactions</a> instead of deduplicating downstream.</p>
+</div>
+<p>Next: <a href="dead-letters.html">dead letters and redrive</a>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/delivery.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="queues.html"><span>Previous</span>Queues and aggregates</a><a class="next" href="dead-letters.html"><span>Next</span>Dead letters and redrive</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#acks-nacks-and-timeouts">Acks, nacks and timeouts</a></li><li><a href="#headers-on-every-delivery">Headers on every delivery</a></li><li><a href="#zombie-consumers-and-x-lock-epoch">Zombie consumers and x-lock-epoch</a></li><li><a href="#deduplicating-on-the-consumer-side">Deduplicating on the consumer side</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>
