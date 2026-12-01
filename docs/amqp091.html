@@ -51,9 +51,10 @@
 <span class="n">params</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="mi">5672</span><span class="p">,</span>
                                    <span class="n">credentials</span><span class="o">=</span><span class="n">pika</span><span class="o">.</span><span class="n">PlainCredentials</span><span class="p">(</span><span class="s2">&quot;guest&quot;</span><span class="p">,</span> <span class="s2">&quot;guest&quot;</span><span class="p">),</span>
                                    <span class="n">heartbeat</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
-<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">Connection</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
 </code></pre></div>
 
+<p><code>pika.Connection</code> is the thread-safe connection of Pika 1.5 and newer. <code>pika.BlockingConnection</code> works too, but Pika 1.5 deprecates it and Pika 2.0 removes it; with the new connection, <code>confirm_delivery()</code> takes a callback and consumers run on their own thread (see the <a href="tutorial.html">tutorial</a>).</p>
 <h2 id="what-is-supported">What is supported<a class="anchor" href="#what-is-supported" title="Permanent link">#</a></h2>
 <table>
 <thead>

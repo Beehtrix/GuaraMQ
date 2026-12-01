@@ -72,6 +72,7 @@
 </code></pre></div>
 
 <p>The handler gets the cursor of the open transaction, the aggregate, the version, the AMQP properties and the body. For events without an aggregate (lock-free lane), <code>aggregate_id</code> and <code>version</code> are <code>None</code>. If the handler raises, the transaction is rolled back and the event is nacked with requeue.</p>
+<p>The wrapper drives the connection itself (<code>process_data_events</code>), so it takes a channel of a <code>pika.BlockingConnection</code>. Pika 1.5 deprecates that class and it still works until Pika 2.0; the wrapper will move to <code>pika.Connection</code> before then.</p>
 <p>It works with any DB-API 2.0 connection. For psycopg, pass <code>paramstyle="%s"</code>. For fanout consumers that must see every version without gaps, pass <code>contiguous=True</code>. The file is short and meant to be read and adapted.</p>
 <p>Next: <a href="configuration.html">configuration</a>.</p></article>
     <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/consumer-middleware.md">Edit this page on GitHub</a></div>
