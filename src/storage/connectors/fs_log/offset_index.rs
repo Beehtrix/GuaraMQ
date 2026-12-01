@@ -30,7 +30,9 @@ pub fn read_all(file: &mut File, segment_base: u64) -> std::io::Result<Vec<(u64,
     let mut buf = Vec::new();
     file.read_to_end(&mut buf)?;
     Ok(buf
-        .chunks_exact(ENTRY_LEN)
+        .as_chunks::<ENTRY_LEN>()
+        .0
+        .iter()
         .map(|c| {
             let (rel, pos) = decode_entry(c);
             (segment_base + rel as u64, pos as u64)

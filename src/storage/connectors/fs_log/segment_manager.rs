@@ -1034,7 +1034,7 @@ impl ExchangeLog {
                         let _ = upload_summary(t, base, &s);
                     }
                     done += 1;
-                    let _ = self.summaries_pending.fetch_update(
+                    let _ = self.summaries_pending.try_update(
                         Ordering::Relaxed,
                         Ordering::Relaxed,
                         |n| Some(n.saturating_sub(1)),
