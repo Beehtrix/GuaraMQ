@@ -52,6 +52,7 @@ NAV = [
     ("Operations", [
         ("configuration", "Configuration"),
         ("storage", "Storage backends"),
+        ("data", "Data directory and volumes"),
         ("security", "Users, permissions and TLS"),
         ("console", "Web console"),
         ("monitoring", "Monitoring and autoscaling"),

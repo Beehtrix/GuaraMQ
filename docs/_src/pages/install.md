@@ -21,7 +21,7 @@ That is it: a single node using the `fs_log` storage, listening on the default p
 docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
 ```
 
-The image keeps its data in `/data`, so mount a volume there if you want it to survive the container. It is distroless (no shell), runs as a non-root user and is signed; pin a version in production. Tags and verification: [Releases and upgrades](releases.html).
+The image keeps its data in `/data`, so mount a volume there if you want it to survive the container. A host directory needs `chown 65532:65532` first (the image does not run as root); the details, a production `compose.yaml` and the Kubernetes setup are in [Data directory and volumes](data.html). It is distroless (no shell), runs as a non-root user and is signed; pin a version in production. Tags and verification: [Releases and upgrades](releases.html).
 
 To build it yourself: `docker build -t guaramq .`
 
