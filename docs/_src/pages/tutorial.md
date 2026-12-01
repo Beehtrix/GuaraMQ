@@ -11,7 +11,8 @@ pip install pika
 ```python
 import pika
 
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+credentials = pika.PlainCredentials("guest", "guest")
+conn = pika.BlockingConnection(pika.ConnectionParameters("localhost", credentials=credentials))
 ch = conn.channel()
 ch.exchange_declare("orders", "direct", durable=True)
 ch.queue_declare("billing", durable=True)
@@ -31,6 +32,9 @@ for version, event in enumerate([b'{"status": "created"}', b'{"status": "paid"}'
 conn.close()
 ```
 
+!!! note "Login"
+    `guest` / `guest` is the only user of development mode, the broker's default when it runs without `--users-file` (it is also what Pika sends when you pass no credentials). If your broker uses a users file, put your user and password here; otherwise the connection is refused with `ACCESS_REFUSED`. See [Users, permissions and TLS](security.html).
+
 Two headers do the work here:
 
 - `x-aggregate-id` says which aggregate the event belongs to. It is required by default (see [Queues and aggregates](queues.html) to turn that off).
@@ -43,7 +47,8 @@ Two headers do the work here:
 ```python
 import pika
 
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+credentials = pika.PlainCredentials("guest", "guest")
+conn = pika.BlockingConnection(pika.ConnectionParameters("localhost", credentials=credentials))
 ch = conn.channel()
 ch.basic_qos(prefetch_count=10)
 
