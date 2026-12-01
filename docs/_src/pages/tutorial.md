@@ -3,25 +3,32 @@
 Let's publish the events of an order and consume them in order. You need a running broker ([Installation](install.html)) and Pika:
 
 ```bash
-pip install pika
+pip install "pika>=1.5"
 ```
 
 ## Publishing
 
 ```python
+import queue
 import pika
 
 credentials = pika.PlainCredentials("guest", "guest")
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost", credentials=credentials))
+conn = pika.Connection(pika.ConnectionParameters("localhost", credentials=credentials))
 ch = conn.channel()
 ch.exchange_declare("orders", "direct", durable=True)
 ch.queue_declare("billing", durable=True)
 ch.queue_bind("billing", "orders", "order.paid")
-ch.confirm_delivery()
+
+# Publisher confirms arrive on a pika thread; hand them to this one.
+# GuaraMQ answers every publish with its own ack or nack.
+confirms = queue.Queue()
+ch.confirm_delivery(lambda frame: confirms.put(frame.method))
+
+events = [b'{"status": "created"}', b'{"status": "paid"}']
 
 # Every event belongs to an aggregate (here, the order). Events of the
 # same aggregate are delivered in order, one at a time.
-for version, event in enumerate([b'{"status": "created"}', b'{"status": "paid"}']):
+for version, event in enumerate(events):
     ch.basic_publish(
         "orders", "order.paid", event,
         pika.BasicProperties(headers={
@@ -29,6 +36,10 @@ for version, event in enumerate([b'{"status": "created"}', b'{"status": "paid"}'
             "x-expected-version": version,  # optional: optimistic version control
         }),
     )
+for _ in events:
+    method = confirms.get(timeout=10)
+    if not isinstance(method, pika.spec.Basic.Ack):
+        raise SystemExit(f"refused by the broker (version conflict?): {method}")
 conn.close()
 ```
 
@@ -40,15 +51,16 @@ Two headers do the work here:
 - `x-aggregate-id` says which aggregate the event belongs to. It is required by default (see [Queues and aggregates](queues.html) to turn that off).
 - `x-expected-version` is optional. It says "I expect this aggregate to be at version N". If someone else wrote first, the publish is refused (a `basic.nack` with confirms on). The first event of an aggregate uses `0`.
 
-`confirm_delivery()` turns on publisher confirms: the broker answers only after the event is on disk (or committed by the cluster quorum).
+`confirm_delivery()` turns on publisher confirms: the broker answers only after the event is on disk (or committed by the cluster quorum). `basic_publish` returns at once, so the script waits for one ack per event before closing. A refused publish (a version conflict, for example) comes back as a `Basic.Nack`.
 
 ## Consuming
 
 ```python
+import threading
 import pika
 
 credentials = pika.PlainCredentials("guest", "guest")
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost", credentials=credentials))
+conn = pika.Connection(pika.ConnectionParameters("localhost", credentials=credentials))
 ch = conn.channel()
 ch.basic_qos(prefetch_count=10)
 
@@ -56,9 +68,13 @@ def handle(ch, method, props, body):
     print(props.headers["x-aggregate-id"], props.headers["x-event-version"], body)
     ch.basic_ack(method.delivery_tag)
 
+# Deliveries run on a pika thread; the main thread just stays alive.
 ch.basic_consume("billing", handle)
-ch.start_consuming()
+threading.Event().wait()
 ```
+
+!!! note "Pika 1.5 and `BlockingConnection`"
+    The examples use `pika.Connection`, the thread-safe connection added in Pika 1.5. `pika.BlockingConnection` still works with GuaraMQ, but Pika 1.5 marks it as deprecated and it goes away in Pika 2.0. If you are on older code: `confirm_delivery()` now takes a callback, and there is no `start_consuming()` (consumers run on their own thread).
 
 Output:
 

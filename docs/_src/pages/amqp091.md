@@ -8,8 +8,10 @@ import pika
 params = pika.ConnectionParameters("localhost", 5672,
                                    credentials=pika.PlainCredentials("guest", "guest"),
                                    heartbeat=15)
-conn = pika.BlockingConnection(params)
+conn = pika.Connection(params)
 ```
+
+`pika.Connection` is the thread-safe connection of Pika 1.5 and newer. `pika.BlockingConnection` works too, but Pika 1.5 deprecates it and Pika 2.0 removes it; with the new connection, `confirm_delivery()` takes a callback and consumers run on their own thread (see the [tutorial](tutorial.html)).
 
 ## What is supported
 

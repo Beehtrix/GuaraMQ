@@ -46,23 +46,30 @@
     <div class="crumb">Getting started</div>
     <article><h1 id="tutorial-your-first-app">Tutorial: your first app<a class="anchor" href="#tutorial-your-first-app" title="Permanent link">#</a></h1>
 <p>Let's publish the events of an order and consume them in order. You need a running broker (<a href="install.html">Installation</a>) and Pika:</p>
-<div class="hl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>pika
+<div class="hl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;pika&gt;=1.5&quot;</span>
 </code></pre></div>
 
 <h2 id="publishing">Publishing<a class="anchor" href="#publishing" title="Permanent link">#</a></h2>
-<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">queue</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
 
 <span class="n">credentials</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">PlainCredentials</span><span class="p">(</span><span class="s2">&quot;guest&quot;</span><span class="p">,</span> <span class="s2">&quot;guest&quot;</span><span class="p">)</span>
-<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="n">credentials</span><span class="o">=</span><span class="n">credentials</span><span class="p">))</span>
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">Connection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="n">credentials</span><span class="o">=</span><span class="n">credentials</span><span class="p">))</span>
 <span class="n">ch</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">channel</span><span class="p">()</span>
 <span class="n">ch</span><span class="o">.</span><span class="n">exchange_declare</span><span class="p">(</span><span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;direct&quot;</span><span class="p">,</span> <span class="n">durable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">ch</span><span class="o">.</span><span class="n">queue_declare</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="n">durable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">ch</span><span class="o">.</span><span class="n">queue_bind</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;order.paid&quot;</span><span class="p">)</span>
-<span class="n">ch</span><span class="o">.</span><span class="n">confirm_delivery</span><span class="p">()</span>
+
+<span class="c1"># Publisher confirms arrive on a pika thread; hand them to this one.</span>
+<span class="c1"># GuaraMQ answers every publish with its own ack or nack.</span>
+<span class="n">confirms</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">()</span>
+<span class="n">ch</span><span class="o">.</span><span class="n">confirm_delivery</span><span class="p">(</span><span class="k">lambda</span> <span class="n">frame</span><span class="p">:</span> <span class="n">confirms</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">frame</span><span class="o">.</span><span class="n">method</span><span class="p">))</span>
+
+<span class="n">events</span> <span class="o">=</span> <span class="p">[</span><span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;created&quot;}&#39;</span><span class="p">,</span> <span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;paid&quot;}&#39;</span><span class="p">]</span>
 
 <span class="c1"># Every event belongs to an aggregate (here, the order). Events of the</span>
 <span class="c1"># same aggregate are delivered in order, one at a time.</span>
-<span class="k">for</span> <span class="n">version</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([</span><span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;created&quot;}&#39;</span><span class="p">,</span> <span class="sa">b</span><span class="s1">&#39;{&quot;status&quot;: &quot;paid&quot;}&#39;</span><span class="p">]):</span>
+<span class="k">for</span> <span class="n">version</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">events</span><span class="p">):</span>
     <span class="n">ch</span><span class="o">.</span><span class="n">basic_publish</span><span class="p">(</span>
         <span class="s2">&quot;orders&quot;</span><span class="p">,</span> <span class="s2">&quot;order.paid&quot;</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span>
         <span class="n">pika</span><span class="o">.</span><span class="n">BasicProperties</span><span class="p">(</span><span class="n">headers</span><span class="o">=</span><span class="p">{</span>
@@ -70,6 +77,10 @@
             <span class="s2">&quot;x-expected-version&quot;</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>  <span class="c1"># optional: optimistic version control</span>
         <span class="p">}),</span>
     <span class="p">)</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="n">confirms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">pika</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">Basic</span><span class="o">.</span><span class="n">Ack</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;refused by the broker (version conflict?): </span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </code></pre></div>
 
@@ -82,12 +93,13 @@
 <li><code>x-aggregate-id</code> says which aggregate the event belongs to. It is required by default (see <a href="queues.html">Queues and aggregates</a> to turn that off).</li>
 <li><code>x-expected-version</code> is optional. It says "I expect this aggregate to be at version N". If someone else wrote first, the publish is refused (a <code>basic.nack</code> with confirms on). The first event of an aggregate uses <code>0</code>.</li>
 </ul>
-<p><code>confirm_delivery()</code> turns on publisher confirms: the broker answers only after the event is on disk (or committed by the cluster quorum).</p>
+<p><code>confirm_delivery()</code> turns on publisher confirms: the broker answers only after the event is on disk (or committed by the cluster quorum). <code>basic_publish</code> returns at once, so the script waits for one ack per event before closing. A refused publish (a version conflict, for example) comes back as a <code>Basic.Nack</code>.</p>
 <h2 id="consuming">Consuming<a class="anchor" href="#consuming" title="Permanent link">#</a></h2>
-<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pika</span>
 
 <span class="n">credentials</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">PlainCredentials</span><span class="p">(</span><span class="s2">&quot;guest&quot;</span><span class="p">,</span> <span class="s2">&quot;guest&quot;</span><span class="p">)</span>
-<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">BlockingConnection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="n">credentials</span><span class="o">=</span><span class="n">credentials</span><span class="p">))</span>
+<span class="n">conn</span> <span class="o">=</span> <span class="n">pika</span><span class="o">.</span><span class="n">Connection</span><span class="p">(</span><span class="n">pika</span><span class="o">.</span><span class="n">ConnectionParameters</span><span class="p">(</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span> <span class="n">credentials</span><span class="o">=</span><span class="n">credentials</span><span class="p">))</span>
 <span class="n">ch</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">channel</span><span class="p">()</span>
 <span class="n">ch</span><span class="o">.</span><span class="n">basic_qos</span><span class="p">(</span><span class="n">prefetch_count</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
 
@@ -95,10 +107,15 @@
     <span class="nb">print</span><span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-aggregate-id&quot;</span><span class="p">],</span> <span class="n">props</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;x-event-version&quot;</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
     <span class="n">ch</span><span class="o">.</span><span class="n">basic_ack</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">delivery_tag</span><span class="p">)</span>
 
+<span class="c1"># Deliveries run on a pika thread; the main thread just stays alive.</span>
 <span class="n">ch</span><span class="o">.</span><span class="n">basic_consume</span><span class="p">(</span><span class="s2">&quot;billing&quot;</span><span class="p">,</span> <span class="n">handle</span><span class="p">)</span>
-<span class="n">ch</span><span class="o">.</span><span class="n">start_consuming</span><span class="p">()</span>
+<span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
 </code></pre></div>
 
+<div class="admonition note">
+<p class="admonition-title">Pika 1.5 and <code>BlockingConnection</code></p>
+<p>The examples use <code>pika.Connection</code>, the thread-safe connection added in Pika 1.5. <code>pika.BlockingConnection</code> still works with GuaraMQ, but Pika 1.5 marks it as deprecated and it goes away in Pika 2.0. If you are on older code: <code>confirm_delivery()</code> now takes a callback, and there is no <code>start_consuming()</code> (consumers run on their own thread).</p>
+</div>
 <p>Output:</p>
 <div class="hl"><pre><span></span><code>order-42 1 b&#39;{&quot;status&quot;: &quot;created&quot;}&#39;
 order-42 2 b&#39;{&quot;status&quot;: &quot;paid&quot;}&#39;

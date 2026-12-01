@@ -18,8 +18,11 @@ That is it: a single node using the `fs_log` storage, listening on the default p
 ## Docker
 
 ```bash
-docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
+docker run -d --name guaramq -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
+docker logs -f guaramq   # wait for "GuaraMQ v0.1.0 pronto"; Ctrl+C stops following, not the broker
 ```
+
+`docker stop guaramq` stops it and `docker start guaramq` brings it back with the same data. Without `-d` the broker runs in the foreground of that terminal, which is fine too: just open another one for the [tutorial](tutorial.html).
 
 The image keeps its data in `/data`, so mount a volume there if you want it to survive the container. A host directory needs `chown 65532:65532` first (the image does not run as root); the details, a production `compose.yaml` and the Kubernetes setup are in [Data directory and volumes](data.html). It is distroless (no shell), runs as a non-root user and is signed; pin a version in production. Tags and verification: [Releases and upgrades](releases.html).
 

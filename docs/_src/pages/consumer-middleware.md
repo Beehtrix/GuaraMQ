@@ -32,6 +32,8 @@ GuaraConsumer(conn.channel(), "billing", db, handler, prefetch=10).run()
 
 The handler gets the cursor of the open transaction, the aggregate, the version, the AMQP properties and the body. For events without an aggregate (lock-free lane), `aggregate_id` and `version` are `None`. If the handler raises, the transaction is rolled back and the event is nacked with requeue.
 
+The wrapper drives the connection itself (`process_data_events`), so it takes a channel of a `pika.BlockingConnection`. Pika 1.5 deprecates that class and it still works until Pika 2.0; the wrapper will move to `pika.Connection` before then.
+
 It works with any DB-API 2.0 connection. For psycopg, pass `paramstyle="%s"`. For fanout consumers that must see every version without gaps, pass `contiguous=True`. The file is short and meant to be read and adapted.
 
 Next: [configuration](configuration.html).

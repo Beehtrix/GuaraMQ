@@ -30,7 +30,8 @@ Ports: 5672 AMQP, 8080 admin/KEDA/Prometheus, 9090 KEDA External Scaler gRPC.
 With Docker:
 
 ```bash
-docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
+docker run -d --name guaramq -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
+docker logs -f guaramq   # Ctrl+C stops following, not the broker
 ```
 
 The image is distroless (about 17 MB to download), signed, and built for amd64 and arm64. Pin a version in production;
@@ -55,21 +56,28 @@ You can connect to any node; the ones that are not the leader forward to the lea
 
 # Python code example
 
-Publishing the events of an order:
+Publishing the events of an order (Pika 1.5 or newer: `pip install "pika>=1.5"`):
 
 ```python
+import queue
 import pika
 
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+conn = pika.Connection(pika.ConnectionParameters("localhost"))
 ch = conn.channel()
 ch.exchange_declare("orders", "direct", durable=True)
 ch.queue_declare("billing", durable=True)
 ch.queue_bind("billing", "orders", "order.paid")
-ch.confirm_delivery()
+
+# Publisher confirms arrive on a pika thread; hand them to this one.
+# GuaraMQ answers every publish with its own ack or nack.
+confirms = queue.Queue()
+ch.confirm_delivery(lambda frame: confirms.put(frame.method))
+
+events = [b'{"status": "created"}', b'{"status": "paid"}']
 
 # Every event belongs to an aggregate (here, the order). Events of the
 # same aggregate are delivered in order, one at a time.
-for version, event in enumerate([b'{"status": "created"}', b'{"status": "paid"}']):
+for version, event in enumerate(events):
     ch.basic_publish(
         "orders", "order.paid", event,
         pika.BasicProperties(headers={
@@ -77,15 +85,20 @@ for version, event in enumerate([b'{"status": "created"}', b'{"status": "paid"}'
             "x-expected-version": version,  # optional: optimistic version control
         }),
     )
+for _ in events:
+    method = confirms.get(timeout=10)
+    if not isinstance(method, pika.spec.Basic.Ack):
+        raise SystemExit(f"refused by the broker (version conflict?): {method}")
 conn.close()
 ```
 
 And consuming:
 
 ```python
+import threading
 import pika
 
-conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+conn = pika.Connection(pika.ConnectionParameters("localhost"))
 ch = conn.channel()
 ch.basic_qos(prefetch_count=10)
 
@@ -93,8 +106,9 @@ def handle(ch, method, props, body):
     print(props.headers["x-aggregate-id"], props.headers["x-event-version"], body)
     ch.basic_ack(method.delivery_tag)
 
+# Deliveries run on a pika thread; the main thread just stays alive.
 ch.basic_consume("billing", handle)
-ch.start_consuming()
+threading.Event().wait()
 ```
 
 Output:
