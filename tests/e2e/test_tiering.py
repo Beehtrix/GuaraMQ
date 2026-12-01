@@ -52,16 +52,22 @@ def fill(b, n=200):
     return payload
 
 
+def still_local(b):
+    """Tiered segments whose local .log is still there. The marker is written
+    and synced before the local copy is deleted (crash safety), so a segment
+    has both for a moment; on slow disks a test can see that window."""
+    return [m for m in segs(b, "s3") if os.path.exists(m[:-3] + ".log")]
+
+
 def test_segments_tiered_and_hydrated_on_replay(make_broker):
     b = make_broker(*args())
     payload = fill(b)
     deadline = time.time() + 20
-    while time.time() < deadline and len(segs(b, "s3")) < 3:
+    while time.time() < deadline and (len(segs(b, "s3")) < 3 or still_local(b)):
         time.sleep(0.2)
     markers = segs(b, "s3")
     assert len(markers) >= 3, "old closed segments must be tiered"
-    for m in markers:
-        assert not os.path.exists(m[:-3] + ".log"), "local copy removed only after verified upload"
+    assert not still_local(b), "local copy removed only after verified upload"
     # Replay reads tiered segments transparently (hydration from S3).
     conn = b.connect()
     ch = conn.channel()
