@@ -37,8 +37,17 @@ def fill(b, versions=30, aggregates=5):
     conn.close()
 
 
+def exchange_dir(b):
+    """Directory of EX. Every broker also has internal exchanges (the
+    default one, amq.gmq.tx) with their own segments and aggregate index,
+    so a bare rglob may pick the wrong exchange."""
+    dirs = [p for p in Path(b.data_dir).rglob(EX) if p.is_dir()]
+    assert len(dirs) == 1, dirs
+    return dirs[0]
+
+
 def segments_dir(b):
-    sums = sorted(Path(b.data_dir).rglob("*.sum"))
+    sums = sorted(exchange_dir(b).rglob("*.sum"))
     assert len(sums) >= 3, "expected several closed segments"
     return sums[0].parent
 
@@ -96,8 +105,7 @@ def test_lost_segment_and_summary_without_index_blocks_writes_until_accepted(mak
     fill(b)
     b.kill(signal.SIGKILL)
     lose_middle_segment(b, with_summary=True)
-    idx = next(Path(b.data_dir).rglob("aggregate_idx"))
-    shutil.rmtree(idx)
+    shutil.rmtree(exchange_dir(b) / "aggregate_idx")
     b.start()
 
     h = storage(b)

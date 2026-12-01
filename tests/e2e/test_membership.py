@@ -163,7 +163,8 @@ def test_replica_with_a_data_hole_resyncs_automatically():
 
         # Lose a closed segment of the follower's replica.
         lag.kill()
-        segs = sorted(glob.glob(os.path.join(lag.data_dir, "exchanges", "**", "*.log"), recursive=True))
+        # Only X: internal exchanges (default, amq.gmq.tx) have segments too.
+        segs = sorted(glob.glob(os.path.join(lag.data_dir, "exchanges", X, "**", "*.log"), recursive=True))
         segs = [s for s in segs if os.path.getsize(s) > 0]
         assert len(segs) >= 4, segs
         victim = segs[1]

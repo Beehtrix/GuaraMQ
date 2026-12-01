@@ -186,6 +186,14 @@ pub(crate) enum RpcRequest {
         offset: u64,
         limit: usize,
     },
+    /// Log start and retired version floors of a group's exchange (snapshot
+    /// catch-up past events retention deleted). Response: postcard
+    /// `Result<(u64, Vec<(String, u64)>), String>`.
+    LogFloor {
+        from: NodeId,
+        group: GroupId,
+        exchange: String,
+    },
     /// A node with fresh (wiped) state asks the group leader to add it back.
     Join {
         from: NodeId,
@@ -555,6 +563,28 @@ pub async fn serve_groups(
                         }
                         continue;
                     }
+                    RpcRequest::LogFloor { from, group, exchange } => {
+                        if blocked.read().unwrap().blocks(*from, *group) {
+                            return;
+                        }
+                        let store = stores.read().unwrap().get(group).map(|s| s.events.clone());
+                        let result: Result<(u64, Vec<(String, u64)>), String> = match store {
+                            // Floors first: retention records them before it
+                            // moves the start, so a racing read errs on the
+                            // low side of the start (see catch_up).
+                            Some(st) => match st.retired_versions(exchange).await {
+                                Ok(floors) => st.log_start(exchange).await.map(|start| (start, floors)),
+                                Err(e) => Err(e),
+                            }
+                            .map_err(|e| e.to_string()),
+                            None => Err(format!("unknown raft group {group}")),
+                        };
+                        let Ok(out) = postcard::to_stdvec(&result) else { return };
+                        if write_frame(&mut s, &out).await.is_err() {
+                            return;
+                        }
+                        continue;
+                    }
                 };
                 if let Some(f) = from
                     && blocked.read().unwrap().blocks(f, group)
@@ -647,7 +677,9 @@ pub async fn serve_groups(
                         let member = m.membership_config.membership().get_node(&ctl.me).is_some();
                         RpcResponse::Leader(if member { m.current_leader } else { None })
                     }
-                    (RpcRequest::BusHello { .. } | RpcRequest::Fetch { .. }, _) => unreachable!(),
+                    (RpcRequest::BusHello { .. } | RpcRequest::Fetch { .. } | RpcRequest::LogFloor { .. }, _) => {
+                        unreachable!()
+                    }
                 };
                 let Ok(out) = serde_json::to_vec(&resp) else {
                     return;
@@ -771,6 +803,36 @@ impl EventFetcher for NetFetcher {
         from: u64,
         limit: usize,
     ) -> Result<Vec<crate::storage::traits::StoredEvent>, String> {
+        self.call(
+            peer,
+            &RpcRequest::Fetch {
+                from: self.me,
+                group: self.group,
+                exchange: exchange.into(),
+                offset: from,
+                limit,
+            },
+        )
+        .await
+    }
+
+    async fn log_floor(&self, peer: u64, exchange: &str) -> Result<(u64, Vec<(String, u64)>), String> {
+        self.call(
+            peer,
+            &RpcRequest::LogFloor {
+                from: self.me,
+                group: self.group,
+                exchange: exchange.into(),
+            },
+        )
+        .await
+    }
+}
+
+impl NetFetcher {
+    /// One request on its own connection; the response frame is postcard
+    /// `Result<T, String>`.
+    async fn call<T: serde::de::DeserializeOwned>(&self, peer: u64, req: &RpcRequest) -> Result<T, String> {
         if peer == self.me {
             return Err("cannot fetch from itself".into());
         }
@@ -778,24 +840,16 @@ impl EventFetcher for NetFetcher {
             return Err(format!("peer {peer} partitioned (chaos)"));
         }
         let addr = self.book.read().unwrap().get(&peer).ok_or("unknown peer")?.raft.clone();
-        let req = serde_json::to_vec(&RpcRequest::Fetch {
-            from: self.me,
-            group: self.group,
-            exchange: exchange.into(),
-            offset: from,
-            limit,
-        })
-        .map_err(|e| e.to_string())?;
+        let req = serde_json::to_vec(req).map_err(|e| e.to_string())?;
         let fut = async {
             let mut s = TcpStream::connect(&addr).await.map_err(|e| e.to_string())?;
             write_frame(&mut s, &req).await.map_err(|e| e.to_string())?;
             let bytes = read_frame(&mut s).await.map_err(|e| e.to_string())?;
-            postcard::from_bytes::<Result<Vec<crate::storage::traits::StoredEvent>, String>>(&bytes)
-                .map_err(|e| e.to_string())?
+            postcard::from_bytes::<Result<T, String>>(&bytes).map_err(|e| e.to_string())?
         };
         tokio::time::timeout(Duration::from_secs(30), fut)
             .await
-            .map_err(|_| format!("fetch from {peer} timed out"))?
+            .map_err(|_| format!("request to {peer} timed out"))?
     }
 }
 
