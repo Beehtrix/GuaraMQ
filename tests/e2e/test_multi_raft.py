@@ -321,7 +321,9 @@ def test_lagging_node_catches_up_by_reference_and_serves_everything():
     """Snapshots carry only a manifest; a node returning far behind pulls the
     missing events in bounded chunks, then can lead the group and serve the
     full history."""
-    c = MultiCluster(3, extra=("--raft-snapshot-every", "20"))
+    # No leader balancing: the test hands group 0 to the returning node and
+    # reads from it; a balancing move away from it would drop the connection.
+    c = MultiCluster(3, extra=("--raft-snapshot-every", "20", "--raft-balance-interval-ms", "0"))
     try:
         leaders = c.leaders()
         g = 0
