@@ -292,6 +292,9 @@ pub trait EventFetcher: Send + Sync {
         from: u64,
         limit: usize,
     ) -> Result<Vec<StoredEvent>, String>;
+    /// First offset `peer` still stores for `exchange` and the version floors
+    /// of the aggregates whose earlier events its retention deleted.
+    async fn log_floor(&self, peer: u64, exchange: &str) -> Result<(u64, Vec<(String, u64)>), String>;
 }
 
 /// Events pulled per request while installing a snapshot.
@@ -537,6 +540,7 @@ impl StoreStateMachine {
         while local < head {
             let want = ((head - local) as usize).min(FETCH_CHUNK);
             let mut got = None;
+            let mut restart = None;
             let mut last_err = String::new();
             for &peer in &candidates {
                 match fetcher.fetch(peer, exchange, local + 1, want).await {
@@ -544,9 +548,41 @@ impl StoreStateMachine {
                         got = Some(evs);
                         break;
                     }
+                    // Retention kept running after the snapshot was built and
+                    // the peer no longer has `local + 1`: restart at its log
+                    // start. Its floors cover only events before that start,
+                    // so they are exact as long as the start is within the
+                    // snapshot (events after `head` arrive through the Raft
+                    // log and must find the versions as of `head`).
+                    Ok(evs) if evs.first().is_some_and(|e| e.global_offset > local + 1) => {
+                        match fetcher.log_floor(peer, exchange).await {
+                            Ok((start, floors)) if start > local + 1 && start <= head + 1 => {
+                                restart = Some((start, floors));
+                                break;
+                            }
+                            Ok((start, _)) if start > head + 1 => {
+                                last_err = format!(
+                                    "peer {peer} already deleted every event before {start}, past the snapshot head {head}"
+                                )
+                            }
+                            Ok(_) => last_err = format!("peer {peer} returned an unexpected range"),
+                            Err(e) => last_err = e,
+                        }
+                    }
                     Ok(_) => last_err = format!("peer {peer} returned an unexpected range"),
                     Err(e) => last_err = e,
                 }
+            }
+            if let Some((start, floors)) = restart {
+                // A read racing with a truncation can see floors a step
+                // ahead of the start; the append below then fails, the
+                // install is retried, and the next attempt restarts at the
+                // finished truncation's start, where the floors match.
+                s.events.reset_log(exchange, start).await.map_err(io_err)?;
+                s.events.seed_versions(exchange, &floors).await.map_err(io_err)?;
+                local = start - 1;
+                tracing::warn!(exchange, start, "snapshot: retention moved past the snapshot's log start; local log restarted");
+                continue;
             }
             let evs = got.ok_or_else(|| io_err(format!("snapshot catch-up of {exchange} failed at {}: {last_err}", local + 1)))?;
             let evs: Vec<StoredEvent> = evs.into_iter().filter(|e| e.global_offset <= head).collect();
