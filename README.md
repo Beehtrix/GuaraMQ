@@ -30,9 +30,11 @@ Ports: 5672 AMQP, 8080 admin/KEDA/Prometheus, 9090 KEDA External Scaler gRPC.
 With Docker:
 
 ```bash
-docker build -t guaramq .
-docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data guaramq
+docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
 ```
+
+The image is distroless (about 17 MB to download), signed, and built for amd64 and arm64. Pin a version in production;
+tags and the release policy are in [Releases and upgrades](https://victorcarlquist.github.io/GuaraMQ/releases.html).
 
 A 3-node Raft cluster on the same machine (each node with its own ports and directory):
 

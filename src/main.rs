@@ -83,6 +83,33 @@ async fn spawn_amqps(
     Ok(())
 }
 
+/// Raises the soft RLIMIT_NOFILE to the hard limit. Every connection and
+/// every open segment needs a descriptor, and containers usually start with
+/// a soft limit of 1024; the distroless image has no shell to run `ulimit`.
+fn raise_nofile_limit() {
+    let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: getrlimit/setrlimit only read/write the struct we pass.
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) } != 0 {
+        return;
+    }
+    let soft = lim.rlim_cur;
+    if lim.rlim_cur < lim.rlim_max {
+        lim.rlim_cur = lim.rlim_max;
+        // Fails on macOS when the hard limit is "unlimited"; keep the soft one.
+        if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &lim) } != 0 {
+            lim.rlim_cur = soft;
+        }
+    }
+    if lim.rlim_cur < 65_536 {
+        tracing::warn!(
+            nofile = lim.rlim_cur,
+            "low file descriptor limit: raise the hard RLIMIT_NOFILE of the runtime (1048576 recommended)"
+        );
+    } else {
+        tracing::info!(nofile = lim.rlim_cur, "file descriptor limit");
+    }
+}
+
 #[tokio::main]
 async fn main() {
     if hash_password_command() {
@@ -116,6 +143,7 @@ async fn main() {
         }
         return;
     }
+    raise_nofile_limit();
     if let Err(e) = run(cfg).await {
         tracing::error!("falha fatal: {e}");
         std::process::exit(1);
@@ -920,8 +948,8 @@ async fn run_raft(mut cfg: Config, sec: Security) -> Result<(), String> {
     }
 }
 
-/// A voter that acknowledged a heartbeat within this window counts as live
-/// (an election timeout: a healthy voter acks many heartbeats meanwhile).
+/// How long a voter removal waits for the remaining voters to ack a fresh
+/// heartbeat (an election timeout: a healthy voter acks many meanwhile).
 fn liveness_window(cfg: &Config) -> Duration {
     Duration::from_millis(cfg.raft_election_timeout_max_ms.max(300))
 }

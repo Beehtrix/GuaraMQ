@@ -58,6 +58,7 @@ NAV = [
         ("backup", "Backup and restore"),
         ("integrity", "Log integrity"),
         ("kubernetes", "Kubernetes"),
+        ("releases", "Releases and upgrades"),
     ]),
     ("Clustering", [
         ("clustering", "Clustering overview"),

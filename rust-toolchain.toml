@@ -1,0 +1,7 @@
+# One toolchain for laptops, CI and the Docker build (the rust:1-trixie digest
+# in the Dockerfile ships this version). New Rust releases add clippy lints, so
+# bump this together with that digest, never implicitly.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
