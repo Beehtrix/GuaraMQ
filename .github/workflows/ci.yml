@@ -1,0 +1,95 @@
+# Every pull request and every push to main: lint, unit tests, the e2e suite
+# (with PostgreSQL and an S3 server) and the image build. Pushes to main also
+# publish ghcr.io/<owner>/guaramq:edge. release.yml calls this workflow
+# before building a release.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  GUARAMQ_TEST_PG_URL: postgres://guaramq:guaramq@127.0.0.1:55432/guaramq
+  GUARAMQ_TEST_S3: http://127.0.0.1:59000
+
+jobs:
+  test:
+    name: Lint and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # Same names and ports as the local setup: the e2e tests run
+      # `docker exec guaramq-pg psql` to inspect and break the database.
+      # MinIO no longer publishes images; RustFS speaks the same S3 API.
+      - name: Start PostgreSQL and S3
+        run: |
+          docker run -d --name guaramq-pg -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_USER=guaramq -e POSTGRES_PASSWORD=guaramq -e POSTGRES_DB=guaramq \
+            postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+          docker run -d --name guaramq-minio -p 127.0.0.1:59000:9000 \
+            -e RUSTFS_ACCESS_KEY=guaramq -e RUSTFS_SECRET_KEY=guaramq123 \
+            rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+          for _ in $(seq 1 60); do
+            docker exec guaramq-pg pg_isready -U guaramq -q && curl -s -o /dev/null 127.0.0.1:59000 && exit 0
+            sleep 1
+          done
+          echo "services did not start"; docker logs guaramq-pg; docker logs guaramq-minio; exit 1
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --locked
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tests/e2e/requirements.txt
+
+      - name: End-to-end tests
+        run: |
+          pip install -r tests/e2e/requirements.txt
+          cargo build --locked --bin guaramq
+          python -m pytest -q tests/e2e
+
+  dependencies:
+    name: Dependency advisories
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Trivy on Cargo.lock
+        run: |
+          docker run --rm -v "$PWD/Cargo.lock:/src/Cargo.lock:ro" aquasec/trivy:0.77.0 \
+            fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src
+
+  image:
+    name: Image
+    # When release.yml calls this workflow the ref is the tag: the release
+    # builds and publishes its own image.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    needs: [test, dependencies]
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

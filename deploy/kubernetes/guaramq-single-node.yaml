@@ -1,7 +1,9 @@
 # Single-node broker on the local `fs_log` connector (v0.1+).
 # Production tuning from section 3.5 of the specification:
 #  - XFS volume (dynamic inodes), never one file per AggregateId;
-#  - RLIMIT_NOFILE 1048576 (sockets + LRU pool of segment handles);
+#  - RLIMIT_NOFILE 1048576 (sockets + LRU pool of segment handles): the broker
+#    raises its soft limit to the hard limit set by the container runtime and
+#    logs the result at start ("file descriptor limit");
 #  - vm.max_map_count 262144 (memory-mapped indexes).
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
@@ -38,6 +40,9 @@ spec:
       labels: { app: guaramq }
     spec:
       terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532   # the image runs as the distroless "nonroot" user
       initContainers:
         - name: sysctl
           image: busybox:1.36
@@ -45,10 +50,10 @@ spec:
           command: ["sh", "-c", "sysctl -w vm.max_map_count=262144"]
       containers:
         - name: guaramq
-          image: guaramq:0.1
-          command: ["sh", "-c", "ulimit -n 1048576 && exec guaramq"]
+          image: ghcr.io/victorcarlquist/guaramq:0.1.0   # pin a version, never :latest
           securityContext:
-            capabilities: { add: ["SYS_RESOURCE"] }
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           env:
             - { name: GUARAMQ_STORAGE_BACKEND, value: fs_log }
             - { name: GUARAMQ_DISK_CIRCUIT_BREAKER_PCT, value: "85" }

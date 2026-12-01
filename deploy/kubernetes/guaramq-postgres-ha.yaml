@@ -27,10 +27,17 @@ spec:
       labels: { app: guaramq-ha }
     spec:
       terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: guaramq
-          image: guaramq:0.1
-          command: ["sh", "-c", "ulimit -n 1048576 && exec guaramq --node-id $POD_NAME --advertise-amqp $POD_IP:5672 --advertise-admin $POD_IP:8080 --advertise-grpc $POD_IP:9090"]
+          image: ghcr.io/victorcarlquist/guaramq:0.1.0   # pin a version, never :latest
+          # $(VAR) is expanded by Kubernetes: the image has no shell.
+          args: ["--node-id", "$(POD_NAME)", "--advertise-amqp", "$(POD_IP):5672",
+                 "--advertise-admin", "$(POD_IP):8080", "--advertise-grpc", "$(POD_IP):9090"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           env:
             - name: POD_NAME
               valueFrom: { fieldRef: { fieldPath: metadata.name } }

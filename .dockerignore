@@ -1,0 +1,16 @@
+# Keep the build context to the sources: target/ alone is several GB.
+target/
+data/
+.git/
+.github/
+.venv/
+**/__pycache__/
+**/*.pyc
+docs/
+bench/
+deploy/
+tests/
+*.md
+!README.md
+.dockerignore
+Dockerfile
