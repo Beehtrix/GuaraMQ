@@ -41,31 +41,54 @@
 </header>
 
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html" class="on" aria-current="page">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="architecture.html">Architecture (interactive)</a></li><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html" class="on" aria-current="page">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
   <main class="content">
     <div class="crumb">Operations</div>
     <article><h1 id="web-console">Web console<a class="anchor" href="#web-console" title="Permanent link">#</a></h1>
 <p>Open <code>http://localhost:8080/ui</code>. The console is embedded in the binary, works in every mode (single node and clusters), and needs nothing else installed.</p>
+<p><img alt="The overview page of the GuaraMQ console" class="shot" loading="lazy" src="assets/screens/overview.png" /></p>
 <h2 id="nothing-is-consumed">Nothing is consumed<a class="anchor" href="#nothing-is-consumed" title="Permanent link">#</a></h2>
 <p>Every view reads the log or takes a snapshot of a queue. Looking at a message never takes it from the queue and never marks it as redelivered. (In RabbitMQ, "Get messages" takes the message from the head of the queue and puts it back.)</p>
 <blockquote>
 <p>and you can inspect any message of the queue, not just the oldest one ;)</p>
 </blockquote>
-<h2 id="what-you-can-see">What you can see<a class="anchor" href="#what-you-can-see" title="Permanent link">#</a></h2>
+<h2 id="overview">Overview<a class="anchor" href="#overview" title="Permanent link">#</a></h2>
+<p>Totals at the top (messages ready and in flight, active aggregates, quarantines, DLQ, consumers), two charts of the last 10 minutes (one sample every 5 s, collected by the server), and the busiest queues. Everything refreshes every 5 seconds; untick the box at the top right to freeze it.</p>
+<h2 id="exchanges-and-the-log-browser">Exchanges and the log browser<a class="anchor" href="#exchanges-and-the-log-browser" title="Permanent link">#</a></h2>
+<p><img alt="The exchanges list" class="shot" loading="lazy" src="assets/screens/exchanges.png" /></p>
+<p>The list shows events, publish rate and integrity of each exchange. Click one to open the <strong>log browser</strong>:</p>
+<p><img alt="The log browser of the orders exchange" class="shot" loading="lazy" src="assets/screens/log-browser.png" /></p>
 <ul>
-<li><strong>Overview</strong>: exchanges, queues, messages ready and in flight, active aggregates, quarantines, DLQ, with charts of the last 10 minutes.</li>
-<li><strong>Exchanges</strong>: publish rate, log size and integrity of each one. Inside an exchange, the <strong>log browser</strong>: any position, newest or oldest first, by offset, by date and time, by aggregate, or by text search over payloads and headers. Each event shows headers, properties and payload as JSON, text or hex, with a direct link.</li>
-<li><strong>Queues</strong>: rates (publish, deliver, redeliver, ack). Inside a queue, the <strong>inspector</strong>: sub-queues per aggregate ordered by depth (hot keys), pending events in delivery order, in-flight deliveries with their <code>x-lock-epoch</code>, consumer and time until expiry, consumers, DLQ with reasons, and redrive per aggregate.</li>
-<li><strong>Consumer groups</strong>: lag per partition, who owns each partition, buttons to move a group's position or delete it (see <a href="streams.html">Streams</a>).</li>
-<li><strong>Cluster</strong>: Raft groups, leaders, terms, log and applied indexes, replicas of each group.</li>
+<li>Browse newest first, from an offset, or from a date and time (binary search over the log).</li>
+<li>Filter by aggregate to rebuild its history in version order.</li>
+<li>Search text in payloads, headers and ids, inside a window you choose.</li>
+<li>Pick the partition, for partitioned exchanges.</li>
 </ul>
+<p>Click an event to see everything about it, with a link you can share:</p>
+<p><img alt="The event details drawer" class="shot" loading="lazy" src="assets/screens/event.png" /></p>
+<h2 id="queues-and-the-inspector">Queues and the inspector<a class="anchor" href="#queues-and-the-inspector" title="Permanent link">#</a></h2>
+<p><img alt="The queues list" class="shot" loading="lazy" src="assets/screens/queues.png" /></p>
+<p>Click a queue to open the <strong>inspector</strong>. The first tab shows the sub-queues per aggregate, deepest first: the hot keys.</p>
+<p><img alt="Sub-queues per aggregate of the billing queue" class="shot" loading="lazy" src="assets/screens/queue-subqueues.png" /></p>
+<p><strong>Messages</strong> lists the pending events in the exact order they will be delivered, per aggregate, with their state (ready, in flight, parked behind a quarantine, redelivery):</p>
+<p><img alt="Pending messages in delivery order" class="shot" loading="lazy" src="assets/screens/queue-messages.png" /></p>
+<p><strong>In flight</strong> shows each delivery with its <code>x-lock-epoch</code>, the consumer holding it, how long ago it was sent and when its lock expires:</p>
+<p><img alt="In-flight deliveries" class="shot" loading="lazy" src="assets/screens/queue-inflight.png" /></p>
+<p><strong>DLQ</strong> shows the dead letters with their reason and a redrive button per aggregate. Here you can see a quarantine at work: after one event of an order failed, the following events of that order wait in the DLQ as <code>preceding_event_dead_lettered</code>, in order, while every other order keeps flowing (see <a href="dead-letters.html">Dead letters and redrive</a>).</p>
+<p><img alt="The DLQ of the fraud-check queue" class="shot" loading="lazy" src="assets/screens/queue-dlq.png" /></p>
+<p>The other tabs show the consumers (prefetch, in flight, state), retries, and the backlog per exchange with the age of the oldest pending event.</p>
+<h2 id="consumer-groups">Consumer groups<a class="anchor" href="#consumer-groups" title="Permanent link">#</a></h2>
+<p>Lag per partition, who owns each partition, and buttons to move a group's position or delete it (see <a href="streams.html">Streams</a>).</p>
+<p><img alt="The consumer groups page" class="shot" loading="lazy" src="assets/screens/consumer-groups.png" /></p>
+<h2 id="cluster">Cluster<a class="anchor" href="#cluster" title="Permanent link">#</a></h2>
+<p>Raft groups, leaders, terms, log and applied indexes, and the replicas of each group (see <a href="multi-raft.html">Multi-Raft</a>).</p>
 <h2 id="login">Login<a class="anchor" href="#login" title="Permanent link">#</a></h2>
 <p>With <code>--users-file</code>, the console asks for a login. <code>monitoring</code> users can look; <code>administrator</code> users can also redrive, purge and move consumer groups (see <a href="security.html">Security</a>).</p>
 <p>The data comes from the same <a href="admin-api.html">Admin HTTP API</a> you can use from scripts.</p></article>
     <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/console.md">Edit this page on GitHub</a></div>
     <nav class="pager"><a class="prev" href="security.html"><span>Previous</span>Users, permissions and TLS</a><a class="next" href="monitoring.html"><span>Next</span>Monitoring and autoscaling</a></nav>
   </main>
-  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#nothing-is-consumed">Nothing is consumed</a></li><li><a href="#what-you-can-see">What you can see</a></li><li><a href="#login">Login</a></li></ul></aside>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#nothing-is-consumed">Nothing is consumed</a></li><li><a href="#overview">Overview</a></li><li><a href="#exchanges-and-the-log-browser">Exchanges and the log browser</a></li><li><a href="#queues-and-the-inspector">Queues and the inspector</a></li><li><a href="#consumer-groups">Consumer groups</a></li><li><a href="#cluster">Cluster</a></li><li><a href="#login">Login</a></li></ul></aside>
 </div>
 <footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
 
