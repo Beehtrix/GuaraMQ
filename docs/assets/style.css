@@ -226,3 +226,56 @@ pre.mermaid { background: var(--panel) !important; text-align: center; }
   .brand span { display: none; }
   .search input { width: 130px; }
 }
+
+/* ---- interactive architecture diagram ---- */
+.arch { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); margin: 1.4em 0; overflow: hidden; }
+.arch-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.arch-bar button {
+  font: 500 14px system-ui, sans-serif; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+}
+.arch-bar button:hover { border-color: var(--brand); }
+.arch-bar button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.arch-bar button:disabled { opacity: .55; cursor: default; }
+.arch-bar .seg { display: inline-flex; }
+.arch-bar .seg button { border-radius: 0; }
+.arch-bar .seg button:first-child { border-radius: 8px 0 0 8px; }
+.arch-bar .seg button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.arch-bar .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--brand); position: relative; }
+.arch-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+.arch-canvas { padding: 8px; min-width: 0; }
+.arch-canvas svg { width: 100%; height: auto; display: block; }
+.arch-info { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 14.5px; min-height: 104px; }
+.arch-info h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.arch-info p { margin: 0 0 10px; color: var(--muted); }
+.arch-caption { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 14.5px; min-height: 46px; }
+.arch-caption .n { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
+
+.arch .cluster-only { display: none; }
+.arch.is-cluster .cluster-only { display: inline; }
+.arch-node { cursor: pointer; outline: none; }
+.arch-node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: stroke .15s, fill .15s; }
+.arch-node.queue rect { fill: color-mix(in srgb, var(--note-bg) 70%, var(--bg)); }
+.arch-node.store rect { fill: var(--code-bg); }
+.arch-node.client rect { fill: color-mix(in srgb, var(--tip-bg) 70%, var(--bg)); }
+.arch-node.replica rect { stroke-dasharray: 5 4; }
+.arch-node:hover rect, .arch-node:focus-visible rect { stroke: var(--brand); }
+.arch-node.selected rect { stroke: var(--brand); stroke-width: 2.5; }
+.arch-node.lit rect { stroke: var(--brand); stroke-width: 2.5; fill: var(--accent-soft); }
+.arch-title { font: 600 17px system-ui, sans-serif; fill: var(--fg); pointer-events: none; }
+.arch-sub { font: 14px ui-monospace, Menlo, monospace; fill: var(--muted); pointer-events: none; }
+.arch-edge line { stroke: var(--muted); stroke-width: 1.5; opacity: .7; }
+.arch-edge.dash line { stroke-dasharray: 5 4; opacity: .5; }
+.arch-edge.lit line { stroke: var(--brand); opacity: 1; stroke-width: 2.5; }
+.arch-arrowhead { fill: var(--muted); }
+.arch-edge-label { font: 13px system-ui, sans-serif; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.arch-cluster-label { font: 600 14px system-ui, sans-serif; fill: var(--accent); }
+.arch-dot { fill: var(--brand); stroke: var(--panel); stroke-width: 2.5; }
+
+
+
+/* console screenshots */
+article img.shot {
+  display: block; width: 100%; height: auto; margin: 1em 0 1.6em;
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+}

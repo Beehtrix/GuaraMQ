@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -119,24 +119,24 @@ pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
   <div class="bar">
     <a class="brand" href="#/"><span class="dot"></span>GuaraMQ</a>
     <nav>
-      <a href="#/" data-nav="home">Visão geral</a>
+      <a href="#/" data-nav="home">Overview</a>
       <a href="#/exchanges" data-nav="exchanges">Exchanges</a>
-      <a href="#/queues" data-nav="queues">Filas</a>
+      <a href="#/queues" data-nav="queues">Queues</a>
       <a href="#/groups" data-nav="groups">Consumer groups</a>
       <a href="#/cluster" data-nav="cluster">Cluster</a>
     </nav>
     <span class="spacer"></span>
     <span class="chip" id="modeChip">…</span>
-    <label class="chip"><input type="checkbox" id="auto" checked style="vertical-align:-2px"> atualizar a cada 5 s</label>
+    <label class="chip"><input type="checkbox" id="auto" checked style="vertical-align:-2px"> refresh every 5 s</label>
   </div>
 </header>
-<main id="app"><div class="empty">Carregando…</div></main>
+<main id="app"><div class="empty">Loading…</div></main>
 
 <aside class="drawer" id="drawer">
-  <div class="head"><strong id="drawerTitle">Evento</strong><span class="spacer"></span><button id="drawerClose">Fechar</button></div>
+  <div class="head"><strong id="drawerTitle">Event</strong><span class="spacer"></span><button id="drawerClose">Close</button></div>
   <div class="body" id="drawerBody"></div>
 </aside>
-<div class="modal-back" id="modal"><div class="modal"><p id="modalText"></p><div class="row"><button id="modalNo">Cancelar</button><button class="primary" id="modalYes">Confirmar</button></div></div></div>
+<div class="modal-back" id="modal"><div class="modal"><p id="modalText"></p><div class="row"><button id="modalNo">Cancel</button><button class="primary" id="modalYes">Confirm</button></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -146,9 +146,9 @@ pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
 // ---------------------------------------------------------------------------
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("pt-BR"));
+const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
 const enc = encodeURIComponent;
-const ts = (ms) => (ms ? new Date(ms).toLocaleString("pt-BR", { hour12: false }) + "." + String(ms % 1000).padStart(3, "0") : "—");
+const ts = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { hour12: false }) + "." + String(ms % 1000).padStart(3, "0") : "—");
 const ago = (ms) => {
   if (!ms) return "—";
   const s = Math.max(0, (Date.now() - ms) / 1000);
@@ -160,7 +160,7 @@ const ago = (ms) => {
 const dur = (ms) => (ms == null ? "—" : ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s");
 const badge = (text, kind) => `<span class="badge b-${kind}">${esc(text)}</span>`;
 const stateBadge = (s) => badge(s, s === "healthy" ? "ok" : s === "writes_blocked" ? "bad" : s === "untracked" ? "mute" : "warn");
-const aggState = (s) => badge(s === "active" ? "ativo" : s === "quarantined" ? "quarentena" : "drenando DLQ", s === "active" ? "ok" : s === "quarantined" ? "bad" : "warn");
+const aggState = (s) => badge(s === "active" ? "active" : s === "quarantined" ? "quarantined" : "draining DLQ", s === "active" ? "ok" : s === "quarantined" ? "bad" : "warn");
 function splitPhysical(name) {
   const m = /^(.*)~p(\d+)$/.exec(name);
   return m ? { logical: m[1], partition: Number(m[2]) } : { logical: name, partition: 0 };
@@ -235,7 +235,7 @@ function openDrawer(title, html) {
   $("#drawer").classList.add("open");
 }
 function fail(e) {
-  $("#app").innerHTML = `<div class="banner bad">Erro: ${esc(e.message)}</div>`;
+  $("#app").innerHTML = `<div class="banner bad">Error: ${esc(e.message)}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -243,18 +243,18 @@ function fail(e) {
 // values, crosshair + tooltip listing every series at the hovered time.
 // ---------------------------------------------------------------------------
 const QUEUED = [
-  { key: "ready", label: "Prontas", color: "var(--s1)" },
-  { key: "unacked", label: "Em voo (sem ack)", color: "var(--s2)" },
+  { key: "ready", label: "Ready", color: "var(--s1)" },
+  { key: "unacked", label: "In flight (unacked)", color: "var(--s2)" },
   { key: "total", label: "Total", color: "var(--s3)", dash: "6 4" },
 ];
 const RATES = [
-  { key: "publish", label: "Publicação", color: "var(--s1)" },
-  { key: "deliver", label: "Entrega", color: "var(--s2)" },
-  { key: "redeliver", label: "Reentrega", color: "var(--s3)" },
+  { key: "publish", label: "Publish", color: "var(--s1)" },
+  { key: "deliver", label: "Deliver", color: "var(--s2)" },
+  { key: "redeliver", label: "Redeliver", color: "var(--s3)" },
   { key: "ack", label: "Ack", color: "var(--s4)" },
 ];
-const fmtVal = (v, unit) => (v == null ? "—" : unit === "/s" ? (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("pt-BR")) + "/s" : fmt(Math.round(v)));
-const hhmmss = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour12: false });
+const fmtVal = (v, unit) => (v == null ? "—" : unit === "/s" ? (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + "/s" : fmt(Math.round(v)));
+const hhmmss = (t) => new Date(t).toLocaleTimeString("en-US", { hour12: false });
 // Axis top = 4 round steps (1, 2, 2.5 or 5 x 10^n each).
 function niceMax(v) {
   if (v <= 0) return 4;
@@ -264,14 +264,14 @@ function niceMax(v) {
   return 40 * p;
 }
 function chartCard(id, title, sub) {
-  return `<div class="chart" id="${id}"><div class="title">${esc(title)}</div><div class="sub">${esc(sub)}</div><div class="body"><div class="nodata">Coletando dados… (uma amostra a cada 5 s)</div></div></div>`;
+  return `<div class="chart" id="${id}"><div class="title">${esc(title)}</div><div class="sub">${esc(sub)}</div><div class="body"><div class="nodata">Collecting data… (one sample every 5 s)</div></div></div>`;
 }
 function drawChart(id, data, series, unit) {
   const root = document.getElementById(id);
   if (!root) return;
   const body = root.querySelector(".body");
   const pts = (data || []).filter((d) => series.some((s) => d[s.key] != null));
-  if (pts.length < 2) { body.innerHTML = `<div class="nodata">Coletando dados… (uma amostra a cada 5 s)</div>`; return; }
+  if (pts.length < 2) { body.innerHTML = `<div class="nodata">Collecting data… (one sample every 5 s)</div>`; return; }
   const NS = "http://www.w3.org/2000/svg";
   body.innerHTML = `<div class="plot"><svg role="img"></svg><div class="legend"></div></div><div class="tip"></div>`;
   const svg = body.querySelector("svg");
@@ -287,7 +287,7 @@ function drawChart(id, data, series, unit) {
   for (let i = 0; i <= 4; i++) {
     const v = (ymax * i) / 4, yy = y(v);
     el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy }, grid);
-    el("text", { x: m.l - 6, y: yy + 3.5, "text-anchor": "end" }, svg).textContent = Number.isInteger(v) ? fmt(v) : v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+    el("text", { x: m.l - 6, y: yy + 3.5, "text-anchor": "end" }, svg).textContent = Number.isInteger(v) ? fmt(v) : v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   }
   for (let i = 0; i < 4; i++) {
     const t = t0 + ((t1 - t0) * i) / 3;
@@ -360,7 +360,7 @@ function charts(list) { lastCharts = list; list.forEach((c) => drawChart(...c));
 // Overview
 // ---------------------------------------------------------------------------
 function setModeChip(o) {
-  $("#modeChip").textContent = o.mode === "multi-raft" ? `multi-raft · nó ${o.node_id}` : `nó ${o.node_id} · época ${o.leader_epoch}`;
+  $("#modeChip").textContent = o.mode === "multi-raft" ? `multi-raft · node ${o.node_id}` : `node ${o.node_id} · epoch ${o.leader_epoch}`;
 }
 function homeView() {
   async function load(first) {
@@ -372,26 +372,26 @@ function homeView() {
     const ser = (st.series || []).map((d) => ({ ...d, publish: d.exchange_publish }));
     if (first || !$("#c-home-queued")) {
       $("#app").innerHTML = `
-        <h1>Visão geral</h1>
+        <h1>Overview</h1>
         <div class="cards" id="homeCards"></div>
         <div class="charts">
-          ${chartCard("c-home-queued", "Mensagens nas filas", "Todas as filas · últimos 10 minutos")}
-          ${chartCard("c-home-rates", "Taxas de mensagens", "Publicação = eventos gravados nos logs; demais = todas as filas")}
+          ${chartCard("c-home-queued", "Messages in queues", "All queues · last 10 minutes")}
+          ${chartCard("c-home-rates", "Message rates", "Publish = events written to the logs; the rest = all queues")}
         </div>
         <div class="grid2">
-          <div class="panel"><div class="pager"><strong>Exchanges</strong><a class="muted" href="#/exchanges">ver todas →</a></div><div id="homeX"></div></div>
-          <div class="panel"><div class="pager"><strong>Filas com mais trabalho</strong><a class="muted" href="#/queues">ver todas →</a></div><div id="homeQ"></div></div>
+          <div class="panel"><div class="pager"><strong>Exchanges</strong><a class="muted" href="#/exchanges">see all →</a></div><div id="homeX"></div></div>
+          <div class="panel"><div class="pager"><strong>Busiest queues</strong><a class="muted" href="#/queues">see all →</a></div><div id="homeQ"></div></div>
         </div>`;
     }
-    $("#homeCards").innerHTML = card("Exchanges", o.exchanges.length) + card("Filas", qs.length) + card("Mensagens prontas", sum("messages_ready")) +
-      card("Em voo", sum("in_flight")) + card("Agregados ativos", sum("active_aggregates")) + card("Em quarentena", sum("quarantined")) +
-      card("Ponteiros na DLQ", sum("dlq_pointers")) + card("Consumidores", sum("consumers"));
+    $("#homeCards").innerHTML = card("Exchanges", o.exchanges.length) + card("Queues", qs.length) + card("Messages ready", sum("messages_ready")) +
+      card("In flight", sum("in_flight")) + card("Active aggregates", sum("active_aggregates")) + card("Quarantined", sum("quarantined")) +
+      card("DLQ pointers", sum("dlq_pointers")) + card("Consumers", sum("consumers"));
     charts([["c-home-queued", ser, QUEUED, ""], ["c-home-rates", ser, RATES, "/s"]]);
-    $("#homeX").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Nome</th><th class="num">Eventos</th><th>Integridade</th></tr></thead><tbody>${
-      o.exchanges.filter((x) => x.name).slice(0, 8).map((x) => `<tr class="click" data-href="#/x/${enc(x.name)}"><td><strong>${esc(x.name)}</strong></td><td class="num">${fmt(x.head)}</td><td>${stateBadge(x.storage || "healthy")}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">Nenhuma exchange</td></tr>`}</tbody></table></div>`;
+    $("#homeX").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Name</th><th class="num">Events</th><th>Integrity</th></tr></thead><tbody>${
+      o.exchanges.filter((x) => x.name).slice(0, 8).map((x) => `<tr class="click" data-href="#/x/${enc(x.name)}"><td><strong>${esc(x.name)}</strong></td><td class="num">${fmt(x.head)}</td><td>${stateBadge(x.storage || "healthy")}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No exchanges</td></tr>`}</tbody></table></div>`;
     const top = [...qs].sort((a, b) => ((b.metrics || {}).messages_ready || 0) - ((a.metrics || {}).messages_ready || 0)).slice(0, 8);
-    $("#homeQ").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Nome</th><th class="num">Prontas</th><th class="num">Em voo</th><th class="num">DLQ</th></tr></thead><tbody>${
-      top.map((q) => { const m = q.metrics || {}; return `<tr class="click" data-href="#/q/${enc(q.name)}"><td><strong>${esc(q.name)}</strong></td><td class="num">${fmt(m.messages_ready)}</td><td class="num">${fmt(m.in_flight)}</td><td class="num">${m.dlq_pointers ? badge(fmt(m.dlq_pointers), "warn") : "0"}</td></tr>`; }).join("") || `<tr><td colspan="4" class="empty">Nenhuma fila</td></tr>`}</tbody></table></div>`;
+    $("#homeQ").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Name</th><th class="num">Ready</th><th class="num">In flight</th><th class="num">DLQ</th></tr></thead><tbody>${
+      top.map((q) => { const m = q.metrics || {}; return `<tr class="click" data-href="#/q/${enc(q.name)}"><td><strong>${esc(q.name)}</strong></td><td class="num">${fmt(m.messages_ready)}</td><td class="num">${fmt(m.in_flight)}</td><td class="num">${m.dlq_pointers ? badge(fmt(m.dlq_pointers), "warn") : "0"}</td></tr>`; }).join("") || `<tr><td colspan="4" class="empty">No queues</td></tr>`}</tbody></table></div>`;
     document.querySelectorAll("tr[data-href]").forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
   }
   return { load: () => load(true), refresh: () => load(false) };
@@ -407,14 +407,14 @@ function exchangesView() {
     $("#app").innerHTML = `
       <h1>Exchanges <span class="chip">${fmt(o.exchanges.length)}</span></h1>
       <div class="panel tablewrap"><table>
-        <thead><tr><th>Nome</th><th>Tipo</th><th class="num">Partições</th><th class="num">Eventos (head)</th><th class="num">Publicação</th><th>Integridade</th>${multi ? "<th>Grupo</th><th>Líder</th>" : ""}<th>Argumentos</th></tr></thead>
+        <thead><tr><th>Name</th><th>Type</th><th class="num">Partitions</th><th class="num">Events (head)</th><th class="num">Publish</th><th>Integrity</th>${multi ? "<th>Group</th><th>Leader</th>" : ""}<th>Arguments</th></tr></thead>
         <tbody>${o.exchanges.map((x) => `
           <tr class="click" data-href="#/x/${enc(x.name)}">
             <td><strong>${esc(x.name || "(default)")}</strong></td><td>${esc(x.kind)}</td>
             <td class="num">${fmt(x.partitions)}</td><td class="num">${fmt(x.head)}</td><td class="num">${rate(x.name)}</td>
             <td>${stateBadge(x.storage || "healthy")}</td>
             ${multi ? `<td>${esc(x.group)}</td><td>${esc(x.leader ?? "—")}</td>` : ""}
-            <td class="muted mono">${esc(x.arguments)}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">Nenhuma exchange</td></tr>`}</tbody>
+            <td class="muted mono">${esc(x.arguments)}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">No exchanges</td></tr>`}</tbody>
       </table></div>`;
     document.querySelectorAll("tr[data-href]").forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
   }
@@ -430,10 +430,10 @@ function queuesView() {
     const qs = o.queues || [];
     const r = (n, k) => { const v = ((latest.queues || {})[n] || {})[k]; return v == null ? "—" : fmtVal(v, "/s"); };
     $("#app").innerHTML = `
-      <h1>Filas <span class="chip">${fmt(qs.length)}</span></h1>
+      <h1>Queues <span class="chip">${fmt(qs.length)}</span></h1>
       <div class="panel tablewrap"><table>
-        <thead><tr><th>Nome</th><th class="num">Prontas</th><th class="num">Em voo</th><th class="num">Total</th><th class="num">Agregados ativos</th><th class="num">Consumidores</th>
-          <th class="num">Publicação</th><th class="num">Entrega</th><th class="num">Ack</th><th class="num">Quarentena</th><th class="num">DLQ</th><th class="num">Maior sub-fila</th>${multi ? "<th>Grupo</th>" : ""}<th>Bindings</th></tr></thead>
+        <thead><tr><th>Name</th><th class="num">Ready</th><th class="num">In flight</th><th class="num">Total</th><th class="num">Active aggregates</th><th class="num">Consumers</th>
+          <th class="num">Publish</th><th class="num">Deliver</th><th class="num">Ack</th><th class="num">Quarantined</th><th class="num">DLQ</th><th class="num">Deepest sub-queue</th>${multi ? "<th>Group</th>" : ""}<th>Bindings</th></tr></thead>
         <tbody>${qs.map((q) => { const m = q.metrics || {}; return `
           <tr class="click" data-href="#/q/${enc(q.name)}">
             <td><strong>${esc(q.name)}</strong></td><td class="num">${fmt(m.messages_ready)}</td><td class="num">${fmt(m.in_flight)}</td>
@@ -443,7 +443,7 @@ function queuesView() {
             <td class="num">${m.dlq_pointers ? badge(fmt(m.dlq_pointers), "warn") : "0"}</td>
             <td class="num">${fmt(m.max_aggregate_depth)}</td>
             ${multi ? `<td>${esc(q.group)}</td>` : ""}
-            <td class="muted mono">${q.bindings.map((b) => esc(bindingText(b))).join("<br>")}</td></tr>`; }).join("") || `<tr><td colspan="15" class="empty">Nenhuma fila</td></tr>`}</tbody>
+            <td class="muted mono">${q.bindings.map((b) => esc(bindingText(b))).join("<br>")}</td></tr>`; }).join("") || `<tr><td colspan="15" class="empty">No queues</td></tr>`}</tbody>
       </table></div>`;
     document.querySelectorAll("tr[data-href]").forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
   }
@@ -478,9 +478,9 @@ function exchangeView(name, openOffset, openPartition) {
       if (!bad.length) return "";
       const lost = bad.flatMap((p) => p.lost || []).filter((l) => !l.accepted);
       const blocked = bad.some((p) => p.state === "writes_blocked");
-      return `<div class="banner ${blocked ? "bad" : "warn"}"><strong>${blocked ? "Escrita bloqueada" : "Log degradado"}:</strong>
-        ${lost.map((l) => esc(`offsets ${l.from}–${l.to}${l.summary_known ? " (resumo preservado)" : " (sem resumo)"}`)).join(", ") || "perda já confirmada"}
-        ${lost.length ? `<span class="spacer"></span><button class="danger" id="acceptLoss">Confirmar perda</button>` : ""}</div>`;
+      return `<div class="banner ${blocked ? "bad" : "warn"}"><strong>${blocked ? "Writes blocked" : "Log degraded"}:</strong>
+        ${lost.map((l) => esc(`offsets ${l.from}–${l.to}${l.summary_known ? " (summary preserved)" : " (no summary)"}`)).join(", ") || "loss already acknowledged"}
+        ${lost.length ? `<span class="spacer"></span><button class="danger" id="acceptLoss">Acknowledge loss</button>` : ""}</div>`;
     } catch { return ""; }
   }
   async function load() {
@@ -488,29 +488,29 @@ function exchangeView(name, openOffset, openPartition) {
       <h1><a class="muted" href="#/exchanges">Exchanges</a> / ${esc(name || "(default)")} ${badge("log", "info")} <span class="chip" id="xkind"></span></h1>
       <div id="storage"></div>
       <div class="charts">
-        ${chartCard("c-x-rate", "Publicação", "Eventos gravados por segundo · últimos 10 minutos")}
-        ${chartCard("c-x-head", "Tamanho do log", "Offset do último evento (soma das partições)")}
+        ${chartCard("c-x-rate", "Publish", "Events written per second · last 10 minutes")}
+        ${chartCard("c-x-head", "Log size", "Offset of the latest event (sum of the partitions)")}
       </div>
       <div class="panel">
         <div class="toolbar">
-          <div class="field" id="partField" style="display:none"><label>Partição</label><select id="partition"></select></div>
-          <div class="field"><label>Navegar</label><select id="mode">
-            <option value="newest">Mais recentes primeiro</option><option value="from">A partir do offset</option><option value="at">A partir de data/hora</option></select></div>
+          <div class="field" id="partField" style="display:none"><label>Partition</label><select id="partition"></select></div>
+          <div class="field"><label>Browse</label><select id="mode">
+            <option value="newest">Newest first</option><option value="from">From offset</option><option value="at">From date/time</option></select></div>
           <div class="field" id="fFrom" style="display:none"><label>Offset</label><input id="fromOffset" type="number" min="1" value="1" style="width:120px"></div>
-          <div class="field" id="fAt" style="display:none"><label>Data/hora</label><input id="atTime" type="datetime-local" step="1"></div>
-          <div class="field"><label>Agregado</label><input id="agg" placeholder="AggregateId" style="width:170px"></div>
-          <div class="field"><label>Desde versão</label><input id="fromVersion" type="number" min="1" placeholder="1" style="width:90px"></div>
-          <div class="field"><label>Buscar texto</label><input id="q" placeholder="payload, headers, ids…" style="width:190px"></div>
-          <div class="field"><label>Janela da busca</label><select id="scan"><option value="5000">5 mil eventos</option><option value="20000" selected>20 mil eventos</option><option value="100000">100 mil eventos</option><option value="500000">500 mil eventos</option></select></div>
-          <button class="primary" id="go">Aplicar</button><button id="clear">Limpar</button>
+          <div class="field" id="fAt" style="display:none"><label>Date/time</label><input id="atTime" type="datetime-local" step="1"></div>
+          <div class="field"><label>Aggregate</label><input id="agg" placeholder="AggregateId" style="width:170px"></div>
+          <div class="field"><label>From version</label><input id="fromVersion" type="number" min="1" placeholder="1" style="width:90px"></div>
+          <div class="field"><label>Search text</label><input id="q" placeholder="payload, headers, ids…" style="width:190px"></div>
+          <div class="field"><label>Search window</label><select id="scan"><option value="5000">5k events</option><option value="20000" selected>20k events</option><option value="100000">100k events</option><option value="500000">500k events</option></select></div>
+          <button class="primary" id="go">Apply</button><button id="clear">Clear</button>
         </div>
         <div id="xbindings"></div>
         <div id="evInfo" class="pager"></div>
         <div class="tablewrap"><table>
           <thead id="evHead"></thead>
-          <tbody id="evRows"><tr><td colspan="7" class="empty">Carregando…</td></tr></tbody>
+          <tbody id="evRows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
         </table></div>
-        <div class="pager"><button id="prev">← Anteriores</button><span class="muted" id="pageInfo"></span><button id="next">Próximos →</button></div>
+        <div class="pager"><button id="prev">← Previous</button><span class="muted" id="pageInfo"></span><button id="next">Next →</button></div>
       </div>`;
     const now = new Date(Date.now() - 3600e3);
     $("#atTime").value = new Date(now - now.getTimezoneOffset() * 60e3).toISOString().slice(0, 19);
@@ -535,13 +535,13 @@ function exchangeView(name, openOffset, openPartition) {
     $("#storage").innerHTML = await storageBanner();
     const al = $("#acceptLoss");
     if (al) al.onclick = async () => {
-      if (!(await confirmBox(`Confirmar a perda das faixas listadas em "${name}"? As leituras passam a pular esses offsets e a escrita é liberada. Isso fica registrado.`))) return;
-      try { await api(`/admin/exchanges/${enc(name)}/storage/accept-loss`, { method: "POST", body: "{}" }); toast("Perda confirmada"); load(); } catch (e) { toast(e.message); }
+      if (!(await confirmBox(`Acknowledge the loss of the listed ranges in "${name}"? Reads will skip those offsets and writes are unblocked. This is recorded.`))) return;
+      try { await api(`/admin/exchanges/${enc(name)}/storage/accept-loss`, { method: "POST", body: "{}" }); toast("Loss acknowledged"); load(); } catch (e) { toast(e.message); }
     };
     fetchPage();
   }
   async function fetchPage() {
-    $("#evRows").innerHTML = `<tr><td colspan="7" class="empty">Lendo o log…</td></tr>`;
+    $("#evRows").innerHTML = `<tr><td colspan="7" class="empty">Reading the log…</td></tr>`;
     let d;
     try { d = await api(`/admin/exchanges/${enc(name)}/events?${query()}`); }
     catch (e) { $("#evRows").innerHTML = `<tr><td colspan="7" class="empty">${esc(e.message)}</td></tr>`; return; }
@@ -552,18 +552,18 @@ function exchangeView(name, openOffset, openPartition) {
       if ($("#partition").options.length !== st.partitions) $("#partition").innerHTML = Array.from({ length: st.partitions }, (_, i) => `<option value="${i}">${i}</option>`).join("");
       $("#partition").value = String(d.partition ?? st.partition);
     }
-    const what = d.mode === "aggregate" ? `agregado ${esc(st.aggregate)} (partição ${esc(d.physical)})` : d.mode === "forward" ? "mais antigos primeiro" : "mais recentes primeiro";
-    $("#evInfo").innerHTML = `<span class="muted">${what}${d.head != null ? ` · head ${fmt(d.head)}` : ""}${d.log_start > 1 ? ` · início do log ${fmt(d.log_start)} (anteriores apagados pela retenção)` : ""}${d.query ? ` · busca "${esc(d.query)}" em ${fmt(d.scanned)} eventos` : ""}</span>
-      ${d.lost_range ? badge(`faixa perdida ${d.lost_range.from}–${d.lost_range.to}`, "bad") : ""}`;
+    const what = d.mode === "aggregate" ? `aggregate ${esc(st.aggregate)} (partition ${esc(d.physical)})` : d.mode === "forward" ? "oldest first" : "newest first";
+    $("#evInfo").innerHTML = `<span class="muted">${what}${d.head != null ? ` · head ${fmt(d.head)}` : ""}${d.log_start > 1 ? ` · log starts at ${fmt(d.log_start)} (older events deleted by retention)` : ""}${d.query ? ` · search "${esc(d.query)}" in ${fmt(d.scanned)} events` : ""}</span>
+      ${d.lost_range ? badge(`lost range ${d.lost_range.from}–${d.lost_range.to}`, "bad") : ""}`;
     const rows = d.events || [];
     const hdrs = kind === "headers";
-    $("#evHead").innerHTML = `<tr><th class="num">Offset</th><th>Gravado em</th><th>Agregado</th><th class="num">Versão</th><th>${hdrs ? "Headers" : "Routing key"}</th><th class="num">Bytes</th><th>Conteúdo</th></tr>`;
+    $("#evHead").innerHTML = `<tr><th class="num">Offset</th><th>Written at</th><th>Aggregate</th><th class="num">Version</th><th>${hdrs ? "Headers" : "Routing key"}</th><th class="num">Bytes</th><th>Content</th></tr>`;
     $("#evRows").innerHTML = rows.length ? rows.map((e) => `
       <tr class="click" data-off="${e.offset}">
         <td class="num mono">${fmt(e.offset)}</td><td class="mono">${esc(ts(e.timestamp_ms))}</td>
-        <td class="mono">${esc(e.aggregate_id ?? "—")}${e.dead_letter_copy ? " " + badge("cópia DLQ", "warn") : ""}</td>
+        <td class="mono">${esc(e.aggregate_id ?? "—")}${e.dead_letter_copy ? " " + badge("DLQ copy", "warn") : ""}</td>
         <td class="num">${fmt(e.version)}</td><td class="mono">${esc(hdrs ? Object.entries(e.headers || {}).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ") : e.routing_key)}</td><td class="num">${fmt(e.size)}</td>
-        <td class="mono muted">${esc(e.preview)}</td></tr>`).join("") : `<tr><td colspan="7" class="empty">${d.query ? "Nada encontrado nesta janela — use “Próximos” para continuar a busca." : "Nenhum evento"}</td></tr>`;
+        <td class="mono muted">${esc(e.preview)}</td></tr>`).join("") : `<tr><td colspan="7" class="empty">${d.query ? "Nothing found in this window — use “Next” to keep searching." : "No events"}</td></tr>`;
     document.querySelectorAll("#evRows tr[data-off]").forEach((tr) => (tr.onclick = () => showEvent(name, d.partition ?? 0, Number(tr.dataset.off), tr)));
     $("#prev").disabled = !st.history.length;
     $("#next").disabled = !(d.next || d.next_from_version);
@@ -572,8 +572,8 @@ function exchangeView(name, openOffset, openPartition) {
   async function drawXCharts() {
     try {
       const d = await api(`/admin/stats/exchanges/${enc(name)}`);
-      charts([["c-x-rate", d.series, [{ key: "publish", label: "Publicação", color: "var(--s1)" }], "/s"],
-              ["c-x-head", d.series, [{ key: "head", label: "Eventos no log", color: "var(--s1)" }], ""]]);
+      charts([["c-x-rate", d.series, [{ key: "publish", label: "Publish", color: "var(--s1)" }], "/s"],
+              ["c-x-head", d.series, [{ key: "head", label: "Events in the log", color: "var(--s1)" }], ""]]);
     } catch { /* charts stay in their collecting state */ }
   }
   return { load, refresh: drawXCharts };
@@ -582,34 +582,34 @@ function exchangeView(name, openOffset, openPartition) {
 async function showEvent(exchange, partition, offset, tr) {
   document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel"));
   if (tr) tr.classList.add("sel");
-  openDrawer(`Evento #${offset}`, `<div class="empty">Carregando…</div>`);
+  openDrawer(`Event #${offset}`, `<div class="empty">Loading…</div>`);
   let e;
   try { e = await api(`/admin/exchanges/${enc(exchange)}/events/${offset}?partition=${partition}`); }
   catch (err) { $("#drawerBody").innerHTML = `<div class="banner bad">${esc(err.message)}</div>`; return; }
   const p = e.properties || {};
   const views = { json: e.payload_json != null ? pretty(e.payload_json) : null, text: e.payload_text, hex: b64ToHex(e.payload_b64 || "") };
   const first = views.json != null ? "json" : views.text != null ? "text" : "hex";
-  $("#drawerTitle").textContent = `Evento #${offset} · ${e.physical}`;
+  $("#drawerTitle").textContent = `Event #${offset} · ${e.physical}`;
   $("#drawerBody").innerHTML = `
     <div class="kv mono">
       <div>Offset</div><div>${fmt(e.offset)}</div>
-      <div>Gravado em</div><div>${esc(ts(e.timestamp_ms))} (${esc(ago(e.timestamp_ms))} atrás)</div>
-      <div>Agregado</div><div>${e.aggregate_id ? `<a href="#" id="toAgg"><u>${esc(e.aggregate_id)}</u></a>` : "—"} ${e.version != null ? "v" + esc(e.version) : ""}</div>
+      <div>Written at</div><div>${esc(ts(e.timestamp_ms))} (${esc(ago(e.timestamp_ms))} ago)</div>
+      <div>Aggregate</div><div>${e.aggregate_id ? `<a href="#" id="toAgg"><u>${esc(e.aggregate_id)}</u></a>` : "—"} ${e.version != null ? "v" + esc(e.version) : ""}</div>
       <div>x-message-id</div><div>${esc(e.message_id ?? "—")}</div>
       <div>Routing key</div><div>${esc(e.routing_key)}</div>
-      <div>Tamanho</div><div>${fmt(e.size)} bytes</div>
+      <div>Size</div><div>${fmt(e.size)} bytes</div>
       ${Object.entries(p).filter(([, v]) => v != null).map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join("")}
     </div>
-    <div class="row" style="justify-content:flex-start;margin-bottom:6px"><button id="shareLink">Copiar link deste evento</button></div>
+    <div class="row" style="justify-content:flex-start;margin-bottom:6px"><button id="shareLink">Copy link to this event</button></div>
     <h2>Headers</h2><pre>${esc(pretty(e.headers))}</pre>
     <h2>Payload <span class="row" style="display:inline-flex;margin-left:8px">
-      ${views.json != null ? `<button data-v="json">JSON</button>` : ""}${views.text != null ? `<button data-v="text">Texto</button>` : ""}<button data-v="hex">Hex</button><button id="copyPayload">Copiar</button></span></h2>
+      ${views.json != null ? `<button data-v="json">JSON</button>` : ""}${views.text != null ? `<button data-v="text">Text</button>` : ""}<button data-v="hex">Hex</button><button id="copyPayload">Copy</button></span></h2>
     <pre id="payload"></pre>`;
   const show = (k) => { $("#payload").textContent = views[k] ?? ""; document.querySelectorAll("#drawerBody button[data-v]").forEach((b) => b.classList.toggle("primary", b.dataset.v === k)); };
   document.querySelectorAll("#drawerBody button[data-v]").forEach((b) => (b.onclick = () => show(b.dataset.v)));
   show(first);
-  $("#copyPayload").onclick = () => navigator.clipboard.writeText($("#payload").textContent).then(() => toast("Copiado"));
-  $("#shareLink").onclick = () => navigator.clipboard.writeText(`${location.origin}/ui#/x/${enc(exchange)}/e/${offset}/${partition}`).then(() => toast("Link copiado"));
+  $("#copyPayload").onclick = () => navigator.clipboard.writeText($("#payload").textContent).then(() => toast("Copied"));
+  $("#shareLink").onclick = () => navigator.clipboard.writeText(`${location.origin}/ui#/x/${enc(exchange)}/e/${offset}/${partition}`).then(() => toast("Link copied"));
   const ta = $("#toAgg");
   if (ta) ta.onclick = (ev) => {
     ev.preventDefault();
@@ -627,19 +627,19 @@ function queueView(name, tab) {
   const st = { tab: QUEUE_TABS.includes(tab) ? tab : "aggs", data: null, skip: 0, aggFilter: "" };
   async function load() {
     $("#app").innerHTML = `
-      <h1><a class="muted" href="#/queues">Filas</a> / ${esc(name)} ${badge("fila", "info")}</h1>
+      <h1><a class="muted" href="#/queues">Queues</a> / ${esc(name)} ${badge("queue", "info")}</h1>
       <div class="cards" id="qcards"></div>
       <div class="charts">
-        ${chartCard("c-q-queued", "Mensagens na fila", "Últimos 10 minutos")}
-        ${chartCard("c-q-rates", "Taxas de mensagens", "Publicação = ponteiros recebidos das exchanges")}
+        ${chartCard("c-q-queued", "Messages in the queue", "Last 10 minutes")}
+        ${chartCard("c-q-rates", "Message rates", "Publish = pointers received from exchanges")}
       </div>
       <div class="panel">
         <div class="tabs" id="tabs">
-          ${[["aggs", "Sub-filas (hot keys)"], ["msgs", "Mensagens"], ["flight", "Em voo"], ["consumers", "Consumidores"], ["dlq", "DLQ"], ["retries", "Retries"], ["backlog", "Atraso por exchange"]]
+          ${[["aggs", "Sub-queues (hot keys)"], ["msgs", "Messages"], ["flight", "In flight"], ["consumers", "Consumers"], ["dlq", "DLQ"], ["retries", "Retries"], ["backlog", "Backlog per exchange"]]
             .map(([k, l]) => `<button data-tab="${k}">${esc(l)}</button>`).join("")}
           <span class="spacer"></span>
-          <button id="redriveAll" style="margin:4px">Redrive de toda a DLQ</button>
-          <button class="danger" id="purge" style="margin:4px">Esvaziar fila</button>
+          <button id="redriveAll" style="margin:4px">Redrive the whole DLQ</button>
+          <button class="danger" id="purge" style="margin:4px">Purge queue</button>
         </div>
         <div id="tab"></div>
       </div>`;
@@ -650,16 +650,16 @@ function queueView(name, tab) {
     }));
     $("#redriveAll").onclick = () => redrive(null);
     $("#purge").onclick = async () => {
-      if (!(await confirmBox(`Esvaziar a fila "${name}"? Os ponteiros pendentes são descartados; os eventos continuam no log da exchange.`))) return;
-      try { const r = await api(`/admin/queues/${enc(name)}/purge`, { method: "POST", body: "{}" }); toast(`${fmt(r.purged)} ponteiros descartados`); refresh(); } catch (e) { toast(e.message); }
+      if (!(await confirmBox(`Purge the queue "${name}"? Pending pointers are dropped; the events stay in the exchange log.`))) return;
+      try { const r = await api(`/admin/queues/${enc(name)}/purge`, { method: "POST", body: "{}" }); toast(`${fmt(r.purged)} pointers dropped`); refresh(); } catch (e) { toast(e.message); }
     };
     await refresh();
   }
   async function redrive(agg) {
-    if (!(await confirmBox(agg ? `Reprocessar a DLQ do agregado "${agg}" em ordem?` : `Reprocessar toda a DLQ da fila "${name}"? Cada agregado volta em ordem (DrainingDLQ).`))) return;
+    if (!(await confirmBox(agg ? `Redrive the DLQ of aggregate "${agg}", in order?` : `Redrive the whole DLQ of queue "${name}"? Each aggregate comes back in order (DrainingDLQ).`))) return;
     try {
       const r = await api(`/admin/queues/${enc(name)}/redrive`, { method: "POST", body: JSON.stringify(agg ? { aggregate_id: agg } : {}) });
-      toast(`${fmt(r.redriven_aggregates)} agregado(s) em redrive`);
+      toast(`${fmt(r.redriven_aggregates)} aggregate(s) redriven`);
       refresh();
     } catch (e) { toast(e.message); }
   }
@@ -669,9 +669,9 @@ function queueView(name, tab) {
     catch (e) { return fail(e); }
     charts([["c-q-queued", series.series, QUEUED, ""], ["c-q-rates", series.series, RATES, "/s"]]);
     const d = st.data;
-    $("#qcards").innerHTML = card("Pendentes", d.pending) + card("Em voo", d.in_flight_count) + card("Agregados com trabalho", d.aggregates_with_work) +
-      card("Em quarentena", d.quarantined_count) + card("Na DLQ", d.dlq_count) + card("Consumidores", d.consumers.filter((c) => c.active).length) +
-      card("Máx. tentativas", d.config.max_retries) + card("Ack timeout", dur(d.config.ack_timeout_ms));
+    $("#qcards").innerHTML = card("Pending", d.pending) + card("In flight", d.in_flight_count) + card("Aggregates with work", d.aggregates_with_work) +
+      card("Quarantined", d.quarantined_count) + card("In the DLQ", d.dlq_count) + card("Consumers", d.consumers.filter((c) => c.active).length) +
+      card("Max retries", d.config.max_retries) + card("Ack timeout", dur(d.config.ack_timeout_ms));
     if (st.tab !== "msgs") render();
     else if (!$("#tab").innerHTML) render();
   }
@@ -684,54 +684,54 @@ function queueView(name, tab) {
     const t = $("#tab");
     if (st.tab === "aggs") {
       const max = Math.max(1, ...d.aggregates.map((a) => a.depth));
-      t.innerHTML = `<div class="pager muted">Sub-filas por agregado, da mais profunda para a mais rasa. ${d.aggregates_with_work > d.aggregates.length ? `Mostrando ${fmt(d.aggregates.length)} de ${fmt(d.aggregates_with_work)}.` : ""}</div>` +
-        table(`<th>Agregado</th><th class="num">Profundidade</th><th></th><th>Estado</th><th>Próximo a entregar</th><th>Em voo</th>`,
+      t.innerHTML = `<div class="pager muted">Sub-queues per aggregate, deepest first. ${d.aggregates_with_work > d.aggregates.length ? `Showing ${fmt(d.aggregates.length)} of ${fmt(d.aggregates_with_work)}.` : ""}</div>` +
+        table(`<th>Aggregate</th><th class="num">Depth</th><th></th><th>State</th><th>Next to deliver</th><th>In flight</th>`,
           d.aggregates.map((a) => `<tr class="click" data-agg="${esc(a.aggregate_id)}">
-            <td class="mono">${esc(a.aggregate_id)}</td><td class="num">${fmt(a.depth)}${a.parked ? ` <span class="muted">(${fmt(a.parked)} retidos)</span>` : ""}</td>
+            <td class="mono">${esc(a.aggregate_id)}</td><td class="num">${fmt(a.depth)}${a.parked ? ` <span class="muted">(${fmt(a.parked)} parked)</span>` : ""}</td>
             <td style="width:140px"><div class="bar-mini"><span style="width:${(100 * a.depth / max).toFixed(1)}%"></span></div></td>
             <td>${aggState(a.state)}</td>
             <td class="mono">${a.head_offset != null ? esc(`${a.head_exchange} #${a.head_offset} v${a.head_version}`) : "—"}</td>
-            <td>${a.in_flight ? badge("sim", "info") : "—"}</td></tr>`), "Nenhum agregado com trabalho pendente");
+            <td>${a.in_flight ? badge("yes", "info") : "—"}</td></tr>`), "No aggregate with pending work");
       t.querySelectorAll("tr[data-agg]").forEach((tr) => (tr.onclick = () => { st.tab = "msgs"; st.skip = 0; st.aggFilter = tr.dataset.agg; render(); }));
     } else if (st.tab === "msgs") {
-      t.innerHTML = `<div class="toolbar"><div class="field"><label>Agregado</label><input id="mAgg" value="${esc(st.aggFilter)}" placeholder="todos" style="width:200px"></div>
-        <button class="primary" id="mGo">Filtrar</button><span class="muted" style="align-self:center">Ponteiros na ordem de entrega de cada agregado — sem consumir, sem reenfileirar.</span></div>
-        <div id="mRows"><div class="empty">Carregando…</div></div>`;
+      t.innerHTML = `<div class="toolbar"><div class="field"><label>Aggregate</label><input id="mAgg" value="${esc(st.aggFilter)}" placeholder="all" style="width:200px"></div>
+        <button class="primary" id="mGo">Filter</button><span class="muted" style="align-self:center">Pointers in the delivery order of each aggregate — nothing is consumed or requeued.</span></div>
+        <div id="mRows"><div class="empty">Loading…</div></div>`;
       $("#mGo").onclick = () => { st.aggFilter = $("#mAgg").value.trim(); st.skip = 0; loadMsgs(); };
       $("#mAgg").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#mGo").onclick(); });
       loadMsgs();
     } else if (st.tab === "flight") {
-      t.innerHTML = table(`<th>Agregado</th><th>Evento</th><th class="num">Época (x-lock-epoch)</th><th class="num">Token</th><th>Consumidor</th><th class="num">Conexão</th><th class="num">Há</th><th class="num">Expira em</th><th class="num">Tentativas</th>`,
+      t.innerHTML = table(`<th>Aggregate</th><th>Event</th><th class="num">Epoch (x-lock-epoch)</th><th class="num">Token</th><th>Consumer</th><th class="num">Connection</th><th class="num">Age</th><th class="num">Expires in</th><th class="num">Attempts</th>`,
         d.in_flight.map((f) => { const ph = splitPhysical(f.exchange); return `<tr class="click" data-x="${esc(ph.logical)}" data-p="${ph.partition}" data-o="${f.offset}">
           <td class="mono">${esc(f.aggregate_id)}</td><td class="mono">${esc(f.exchange)} #${fmt(f.offset)}</td><td class="num">${fmt(f.leader_epoch)}</td>
           <td class="num mono">${esc(f.token)}</td><td class="mono">${esc(f.consumer_tag ?? f.consumer_id)}</td><td class="num mono">${esc(f.connection_id ?? "—")}</td>
-          <td class="num">${dur(f.age_ms)}</td><td class="num">${f.expires_in_ms < 2000 ? badge(dur(f.expires_in_ms), "warn") : dur(f.expires_in_ms)}</td><td class="num">${fmt(f.retry_count)}</td></tr>`; }), "Nada em voo");
+          <td class="num">${dur(f.age_ms)}</td><td class="num">${f.expires_in_ms < 2000 ? badge(dur(f.expires_in_ms), "warn") : dur(f.expires_in_ms)}</td><td class="num">${fmt(f.retry_count)}</td></tr>`; }), "Nothing in flight");
       bindEventRows(t);
     } else if (st.tab === "consumers") {
-      t.innerHTML = table(`<th>Consumer tag</th><th class="num">Id</th><th class="num">Conexão</th><th class="num">Prefetch</th><th class="num">Em voo</th><th>Estado</th>`,
+      t.innerHTML = table(`<th>Consumer tag</th><th class="num">Id</th><th class="num">Connection</th><th class="num">Prefetch</th><th class="num">In flight</th><th>State</th>`,
         d.consumers.map((c) => `<tr><td class="mono">${esc(c.consumer_tag)}</td><td class="num">${esc(c.consumer_id)}</td><td class="num mono">${esc(c.connection_id)}</td>
           <td class="num">${fmt(c.prefetch)}</td><td class="num">${fmt(c.in_flight)}</td>
-          <td>${!c.active ? badge("cancelado (drenando acks)", "mute") : c.blocked ? badge("canal cheio", "warn") : badge("ativo", "ok")}</td></tr>`), "Nenhum consumidor");
+          <td>${!c.active ? badge("cancelled (draining acks)", "mute") : c.blocked ? badge("channel full", "warn") : badge("active", "ok")}</td></tr>`), "No consumers");
     } else if (st.tab === "dlq") {
-      t.innerHTML = table(`<th>Agregado</th><th>Evento</th><th class="num">Versão</th><th>Motivo</th><th class="num">Tentativas</th><th>Copiado p/ DLX</th><th></th>`,
+      t.innerHTML = table(`<th>Aggregate</th><th>Event</th><th class="num">Version</th><th>Reason</th><th class="num">Attempts</th><th>Copied to DLX</th><th></th>`,
         d.dlq.map((q) => { const ph = splitPhysical(q.exchange); return `<tr class="click" data-x="${esc(ph.logical)}" data-p="${ph.partition}" data-o="${q.offset}">
           <td class="mono">${esc(q.aggregate_id)}</td><td class="mono">${esc(q.exchange)} #${fmt(q.offset)}</td><td class="num">${fmt(q.version)}</td>
-          <td>${badge(q.reason, "warn")}</td><td class="num">${fmt(q.retry_count)}</td><td>${q.copied ? "sim" : "—"}</td>
-          <td><button data-redrive="${esc(q.aggregate_id)}">Redrive</button></td></tr>`; }), "DLQ vazia");
+          <td>${badge(q.reason, "warn")}</td><td class="num">${fmt(q.retry_count)}</td><td>${q.copied ? "yes" : "—"}</td>
+          <td><button data-redrive="${esc(q.aggregate_id)}">Redrive</button></td></tr>`; }), "DLQ is empty");
       t.querySelectorAll("button[data-redrive]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); redrive(b.dataset.redrive); }));
       bindEventRows(t);
     } else if (st.tab === "retries") {
-      t.innerHTML = table(`<th>Evento</th><th class="num">Tentativas</th>`,
+      t.innerHTML = table(`<th>Event</th><th class="num">Attempts</th>`,
         d.retries.map((r) => { const ph = splitPhysical(r.exchange); return `<tr class="click" data-x="${esc(ph.logical)}" data-p="${ph.partition}" data-o="${r.offset}">
-          <td class="mono">${esc(r.exchange)} #${fmt(r.offset)}</td><td class="num">${badge(fmt(r.count), r.count >= d.config.max_retries ? "bad" : "warn")}</td></tr>`; }), "Nenhuma nova tentativa registrada");
+          <td class="mono">${esc(r.exchange)} #${fmt(r.offset)}</td><td class="num">${badge(fmt(r.count), r.count >= d.config.max_retries ? "bad" : "warn")}</td></tr>`; }), "No retries recorded");
       bindEventRows(t);
     } else if (st.tab === "backlog") {
-      t.innerHTML = table(`<th>Exchange</th><th class="num">Pendentes</th><th>Evento pendente mais antigo</th><th>Idade</th><th class="num">Último recebido</th><th class="num">Checkpoint</th>`,
+      t.innerHTML = table(`<th>Exchange</th><th class="num">Pending</th><th>Oldest pending event</th><th>Age</th><th class="num">Last received</th><th class="num">Checkpoint</th>`,
         d.backlog.map((b) => { const ph = splitPhysical(b.exchange); return `<tr>
           <td class="mono">${esc(b.exchange || "(default)")}</td><td class="num">${fmt(b.pending)}</td>
           <td class="mono">${b.oldest_pending_offset != null ? `<a href="#" data-x="${esc(ph.logical)}" data-p="${ph.partition}" data-o="${b.oldest_pending_offset}"><u>#${fmt(b.oldest_pending_offset)}</u></a>` : "—"}</td>
           <td data-age="${esc(ph.logical)}|${ph.partition}|${b.oldest_pending_offset ?? ""}">—</td>
-          <td class="num">${fmt(b.high_seen)}</td><td class="num">${fmt(b.checkpoint)}</td></tr>`; }), "Sem dados");
+          <td class="num">${fmt(b.high_seen)}</td><td class="num">${fmt(b.checkpoint)}</td></tr>`; }), "No data");
       t.querySelectorAll("a[data-o]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); showEvent(a.dataset.x, Number(a.dataset.p), Number(a.dataset.o)); }));
       t.querySelectorAll("td[data-age]").forEach(async (td) => {
         const [x, p, o] = td.dataset.age.split("|");
@@ -752,12 +752,12 @@ function queueView(name, tab) {
     const rows = r.entries.map((m) => { const ph = splitPhysical(m.exchange); const e = m.event || {}; return `<tr class="click" data-x="${esc(ph.logical)}" data-p="${ph.partition}" data-o="${m.offset}">
       <td class="mono">${esc(m.aggregate_id)}</td><td class="num">${fmt(m.position)}</td><td class="mono">${esc(m.exchange)} #${fmt(m.offset)}</td>
       <td class="num">${fmt(m.version)}</td><td class="mono">${esc(ts(e.timestamp_ms))}</td>
-      <td>${m.in_flight ? badge("em voo", "info") : m.parked ? badge("retido (DLQ)", "warn") : badge("pronto", "ok")}${(m.redelivered && !m.in_flight) || m.retry_count ? " " + badge(m.retry_count ? `reentrega · ${m.retry_count}ª tentativa` : "reentrega", "warn") : ""}${m.from_dlq ? " " + badge("da DLQ", "mute") : ""}</td>
+      <td>${m.in_flight ? badge("in flight", "info") : m.parked ? badge("parked (DLQ)", "warn") : badge("ready", "ok")}${(m.redelivered && !m.in_flight) || m.retry_count ? " " + badge(m.retry_count ? `redelivery · attempt ${m.retry_count}` : "redelivery", "warn") : ""}${m.from_dlq ? " " + badge("from DLQ", "mute") : ""}</td>
       <td class="mono muted">${esc(e.preview ?? "")}</td></tr>`; });
-    $("#mRows").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Agregado</th><th class="num">Posição</th><th>Evento</th><th class="num">Versão</th><th>Gravado em</th><th>Estado</th><th>Conteúdo</th></tr></thead>
-      <tbody>${rows.length ? rows.join("") : `<tr><td colspan="7" class="empty">Nada pendente</td></tr>`}</tbody></table></div>
-      <div class="pager"><button id="mPrev" ${st.skip ? "" : "disabled"}>← Anteriores</button><span class="muted">${fmt(Math.min(st.skip + 1, r.total))}–${fmt(Math.min(st.skip + r.entries.length, r.total))} de ${fmt(r.total)}</span>
-      <button id="mNext" ${st.skip + r.entries.length < r.total ? "" : "disabled"}>Próximos →</button></div>`;
+    $("#mRows").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Aggregate</th><th class="num">Position</th><th>Event</th><th class="num">Version</th><th>Written at</th><th>State</th><th>Content</th></tr></thead>
+      <tbody>${rows.length ? rows.join("") : `<tr><td colspan="7" class="empty">Nothing pending</td></tr>`}</tbody></table></div>
+      <div class="pager"><button id="mPrev" ${st.skip ? "" : "disabled"}>← Previous</button><span class="muted">${fmt(Math.min(st.skip + 1, r.total))}–${fmt(Math.min(st.skip + r.entries.length, r.total))} of ${fmt(r.total)}</span>
+      <button id="mNext" ${st.skip + r.entries.length < r.total ? "" : "disabled"}>Next →</button></div>`;
     $("#mPrev").onclick = () => { st.skip = Math.max(0, st.skip - 50); loadMsgs(); };
     $("#mNext").onclick = () => { st.skip += 50; loadMsgs(); };
     bindEventRows($("#mRows"));
@@ -774,13 +774,13 @@ function clusterView() {
     try { c = await api("/admin/cluster"); } catch (e) { return fail(e); }
     if (c.mode === "multi-raft") {
       $("#app").innerHTML = `<h1>Cluster · Multi-Raft</h1>
-        <div class="cards">${card("Nó", c.node_id)}${card("Grupos", c.groups.length)}${card("Liderados aqui", c.groups.filter((g) => g.serving_here).length)}
-          ${card("Cache de eventos", fmt(Math.round((c.event_cache.bytes || 0) / 1024)) + " KiB")}${card("Encaminhados", c.router.forwarded)}${card("Reinscrições", c.router.resubscribed)}</div>
-        <div class="panel tablewrap"><table><thead><tr><th>Grupo</th><th>Líder</th><th class="num">Termo</th><th>Papel deste nó</th><th class="num">Último índice</th><th class="num">Aplicado</th><th>Serve aqui</th><th>Réplicas (voters)</th></tr></thead>
-        <tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td>${g.leader != null ? esc("nó " + g.leader) : badge("sem líder", "bad")}</td><td class="num">${fmt(g.term)}</td>
-          <td>${badge(g.state, g.state === "Leader" ? "info" : "mute")}</td><td class="num">${fmt(g.last_log_index)}</td><td class="num">${fmt(g.applied_index)}</td><td>${g.serving_here ? badge("sim", "ok") : "—"}</td>
-          <td>${(g.voters || []).map((v) => esc("nó " + v)).join(", ") || "—"}${g.replicated_here === false ? " " + badge("não replicado aqui", "mute") : ""}</td></tr>`).join("")}</tbody></table></div>
-        <h2>Roteador</h2><pre>${esc(pretty(c.router))}</pre>`;
+        <div class="cards">${card("Node", c.node_id)}${card("Groups", c.groups.length)}${card("Led here", c.groups.filter((g) => g.serving_here).length)}
+          ${card("Event cache", fmt(Math.round((c.event_cache.bytes || 0) / 1024)) + " KiB")}${card("Forwarded", c.router.forwarded)}${card("Resubscriptions", c.router.resubscribed)}</div>
+        <div class="panel tablewrap"><table><thead><tr><th>Group</th><th>Leader</th><th class="num">Term</th><th>Role of this node</th><th class="num">Last index</th><th class="num">Applied</th><th>Served here</th><th>Replicas (voters)</th></tr></thead>
+        <tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td>${g.leader != null ? esc("node " + g.leader) : badge("no leader", "bad")}</td><td class="num">${fmt(g.term)}</td>
+          <td>${badge(g.state, g.state === "Leader" ? "info" : "mute")}</td><td class="num">${fmt(g.last_log_index)}</td><td class="num">${fmt(g.applied_index)}</td><td>${g.serving_here ? badge("yes", "ok") : "—"}</td>
+          <td>${(g.voters || []).map((v) => esc("node " + v)).join(", ") || "—"}${g.replicated_here === false ? " " + badge("not replicated here", "mute") : ""}</td></tr>`).join("")}</tbody></table></div>
+        <h2>Router</h2><pre>${esc(pretty(c.router))}</pre>`;
     } else {
       $("#app").innerHTML = `<h1>Cluster</h1><div class="panel"><div class="body" style="padding:14px"><pre>${esc(pretty(c))}</pre></div></div>`;
     }
@@ -800,36 +800,36 @@ function groupsView() {
     const totalLag = gs.reduce((a, g) => a + lagOf(g), 0);
     $("#app").innerHTML = `
       <h1>Consumer groups <span class="chip">${fmt(gs.length)}</span></h1>
-      <div class="cards">${card("Grupos", gs.length)}${card("Membros ativos", gs.reduce((a, g) => a + g.members.length, 0))}${card("Lag total (eventos)", totalLag)}</div>
-      <p class="muted">Consumidores que leem o log de uma exchange com <span class="mono">x-consumer-group</span>. A posição é o primeiro offset ainda não confirmado; lag = eventos depois dela.</p>
+      <div class="cards">${card("Groups", gs.length)}${card("Active members", gs.reduce((a, g) => a + g.members.length, 0))}${card("Total lag (events)", totalLag)}</div>
+      <p class="muted">Consumers reading an exchange log with <span class="mono">x-consumer-group</span>. The position is the first offset not yet acked; lag = events after it.</p>
       ${gs.map((g, i) => `
         <div class="panel" style="margin-bottom:12px">
-          <div class="pager"><strong>${esc(g.group)}</strong><span class="muted">exchange <a href="#/x/${enc(g.exchange)}">${esc(g.exchange)}</a> · ${fmt(g.members.length)} membro(s) · lag ${fmt(lagOf(g))}</span>
+          <div class="pager"><strong>${esc(g.group)}</strong><span class="muted">exchange <a href="#/x/${enc(g.exchange)}">${esc(g.exchange)}</a> · ${fmt(g.members.length)} member(s) · lag ${fmt(lagOf(g))}</span>
             <span class="spacer"></span>
-            <select id="gs-${i}"><option value="first">início do log</option><option value="last">último evento</option><option value="next">próximos (fim)</option><option value="offset">offset…</option></select>
+            <select id="gs-${i}"><option value="first">start of the log</option><option value="last">latest event</option><option value="next">next (end)</option><option value="offset">offset…</option></select>
             <input id="go-${i}" type="number" min="1" placeholder="offset" style="width:110px;display:none">
-            <button data-reset="${i}">Reposicionar</button>
-            ${g.members.length ? "" : `<button data-del="${i}">Excluir</button>`}
+            <button data-reset="${i}">Move position</button>
+            ${g.members.length ? "" : `<button data-del="${i}">Delete</button>`}
           </div>
-          <div class="tablewrap"><table><thead><tr><th class="num">Partição</th><th>Log</th><th>Dono</th><th class="num">Posição</th><th class="num">Head</th><th class="num">Lag</th></tr></thead>
+          <div class="tablewrap"><table><thead><tr><th class="num">Partition</th><th>Log</th><th>Owner</th><th class="num">Position</th><th class="num">Head</th><th class="num">Lag</th></tr></thead>
           <tbody>${g.partitions.map((p) => `<tr><td class="num">${fmt(p.partition)}</td><td class="mono">${esc(p.exchange)}</td>
-            <td>${p.owner ? esc(p.owner) : badge("sem dono", "mute")}</td><td class="num">${fmt(p.position)}</td><td class="num">${fmt(p.head)}</td>
+            <td>${p.owner ? esc(p.owner) : badge("no owner", "mute")}</td><td class="num">${fmt(p.position)}</td><td class="num">${fmt(p.head)}</td>
             <td class="num">${p.lag ? badge(fmt(p.lag), p.lag > 1000 ? "bad" : "warn") : badge("0", "ok")}</td></tr>`).join("")}</tbody></table></div>
-        </div>`).join("") || `<div class="panel"><div class="empty">Nenhum consumer group. Use <span class="mono">basic.consume</span> no nome da exchange com <span class="mono">x-consumer-group</span>.</div></div>`}`;
+        </div>`).join("") || `<div class="panel"><div class="empty">No consumer groups. Use <span class="mono">basic.consume</span> on the exchange name with <span class="mono">x-consumer-group</span>.</div></div>`}`;
     gs.forEach((g, i) => {
       const sel = $("#gs-" + i), off = $("#go-" + i);
       sel.onchange = () => (off.style.display = sel.value === "offset" ? "" : "none");
       $(`button[data-reset="${i}"]`).onclick = async () => {
         const offset = sel.value === "offset" ? Number(off.value) : sel.value;
-        if (sel.value === "offset" && !(offset > 0)) return toast("Informe um offset");
-        if (!(await confirmBox(`Reposicionar o grupo "${g.group}" em ${g.exchange} (${sel.value === "offset" ? "offset " + offset : sel.options[sel.selectedIndex].text})? Membros ativos recomeçam dessa posição.`))) return;
-        try { await api(`/admin/consumer-groups/${enc(g.group)}/offsets`, { method: "PUT", body: JSON.stringify({ exchange: g.exchange, offset }) }); toast("Grupo reposicionado"); load(); }
+        if (sel.value === "offset" && !(offset > 0)) return toast("Enter an offset");
+        if (!(await confirmBox(`Move group "${g.group}" on ${g.exchange} to ${sel.value === "offset" ? "offset " + offset : sel.options[sel.selectedIndex].text}? Active members restart from there.`))) return;
+        try { await api(`/admin/consumer-groups/${enc(g.group)}/offsets`, { method: "PUT", body: JSON.stringify({ exchange: g.exchange, offset }) }); toast("Group moved"); load(); }
         catch (e) { toast(e.message); }
       };
       const del = $(`button[data-del="${i}"]`);
       if (del) del.onclick = async () => {
-        if (!(await confirmBox(`Excluir o grupo "${g.group}" (posições em ${g.exchange})?`))) return;
-        try { await api(`/admin/consumer-groups/${enc(g.group)}?exchange=${enc(g.exchange)}`, { method: "DELETE" }); toast("Grupo excluído"); load(); }
+        if (!(await confirmBox(`Delete group "${g.group}" (its positions on ${g.exchange})?`))) return;
+        try { await api(`/admin/consumer-groups/${enc(g.group)}?exchange=${enc(g.exchange)}`, { method: "DELETE" }); toast("Group deleted"); load(); }
         catch (e) { toast(e.message); }
       };
     });

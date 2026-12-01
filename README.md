@@ -10,6 +10,8 @@ It is inspired by RabbitMQ and Kafka. Exchanges store every message as a log, an
 
 GuaraMQ automatically manages aggregates for a consumer.
 
+📖 **Documentation: https://victorcarlquist.github.io/GuaraMQ/**
+
 ## Run
 
 ```bash

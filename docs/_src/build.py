@@ -30,6 +30,7 @@ NAV = [
         ("tutorial", "Tutorial: your first app"),
     ]),
     ("Concepts", [
+        ("architecture", "Architecture (interactive)"),
         ("exchanges", "Exchanges are logs"),
         ("queues", "Queues and aggregates"),
         ("delivery", "Delivery and acknowledgements"),
