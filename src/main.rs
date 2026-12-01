@@ -948,8 +948,8 @@ async fn run_raft(mut cfg: Config, sec: Security) -> Result<(), String> {
     }
 }
 
-/// A voter that acknowledged a heartbeat within this window counts as live
-/// (an election timeout: a healthy voter acks many heartbeats meanwhile).
+/// How long a voter removal waits for the remaining voters to ack a fresh
+/// heartbeat (an election timeout: a healthy voter acks many meanwhile).
 fn liveness_window(cfg: &Config) -> Duration {
     Duration::from_millis(cfg.raft_election_timeout_max_ms.max(300))
 }

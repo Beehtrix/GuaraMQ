@@ -87,21 +87,31 @@ fn is_leader(raft: &GuaraRaft, me: NodeId) -> bool {
     m.current_leader == Some(me) && m.state == openraft::ServerState::Leader
 }
 
-/// Voters the leader heard from recently (itself included).
-fn live_voters(raft: &GuaraRaft, me: NodeId, window: Duration) -> HashSet<NodeId> {
-    let m = raft.metrics().borrow_watched().clone();
-    let mut live: HashSet<NodeId> = HashSet::from([me]);
-    if let Some(hb) = &m.heartbeat {
-        for (id, at) in hb {
-            if let Some(at) = at {
-                use openraft::Instant;
-                if at.elapsed() < window {
-                    live.insert(*id);
-                }
-            }
+/// How many of `voters` are live, counting only acks of heartbeats the leader
+/// sent *after* this call started (the leader itself always counts). A recent
+/// ack is not enough: a node that crashed a moment ago still has one, and
+/// removing a voter on its account leaves a configuration that can never
+/// commit. Returns as soon as `needed` voters confirmed, otherwise after
+/// `window` (an election timeout: a live voter acks many heartbeats meanwhile).
+async fn confirmed_live(raft: &GuaraRaft, me: NodeId, voters: &[NodeId], needed: usize, window: Duration) -> usize {
+    use openraft::Instant;
+    let start = std::time::Instant::now();
+    loop {
+        let since_start = start.elapsed();
+        let m = raft.metrics().borrow_watched().clone();
+        let acked_after_start = |id: &NodeId| {
+            m.heartbeat
+                .as_ref()
+                .and_then(|hb| hb.get(id))
+                .and_then(|at| at.as_ref())
+                .is_some_and(|at| at.elapsed() < since_start)
+        };
+        let live = voters.iter().filter(|v| **v == me || acked_after_start(v)).count();
+        if live >= needed || since_start >= window {
+            return live;
         }
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    live
 }
 
 /// Adds `id` as a learner (blocks until it caught up), then promotes it.
@@ -148,9 +158,9 @@ pub async fn remove(raft: &GuaraRaft, me: NodeId, id: NodeId, liveness: Duration
     if remaining.is_empty() {
         return Err("não é possível remover o último voter".into());
     }
-    let live = live_voters(raft, me, liveness);
-    let live_remaining = remaining.iter().filter(|v| live.contains(v)).count();
-    if live_remaining < remaining.len() / 2 + 1 {
+    let majority = remaining.len() / 2 + 1;
+    let live_remaining = confirmed_live(raft, me, &remaining, majority, liveness).await;
+    if live_remaining < majority {
         return Err(format!(
             "remover o nó {id} deixaria {live_remaining} de {} voters ativos: sem maioria, o grupo pararia de confirmar escritas",
             remaining.len()
