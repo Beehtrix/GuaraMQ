@@ -18,11 +18,15 @@ That is it: a single node using the `fs_log` storage, listening on the default p
 ## Docker
 
 ```bash
-docker build -t guaramq .
-docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data guaramq
+docker run -p 5672:5672 -p 8080:8080 -v guaramq-data:/data ghcr.io/victorcarlquist/guaramq:latest
 ```
 
-The image keeps its data in `/data`, so mount a volume there if you want it to survive the container.
+The image keeps its data in `/data`, so mount a volume there if you want it to survive the container. It is distroless (no shell), runs as a non-root user and is signed; pin a version in production. Tags and verification: [Releases and upgrades](releases.html).
+
+To build it yourself: `docker build -t guaramq .`
+
+!!! note "File descriptors"
+    Every connection and every open segment uses a file descriptor. The broker raises its soft `RLIMIT_NOFILE` to the hard limit of the container and logs it at start (`file descriptor limit`). If it warns that the limit is low, raise it in the runtime: `docker run --ulimit nofile=1048576:1048576 ...`.
 
 ## Ports
 

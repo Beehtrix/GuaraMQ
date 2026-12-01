@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases and upgrades | GuaraMQ</title>
+<meta name="description" content="GuaraMQ: an Event Sourcing message broker where exchanges are logs and queues are pointers. Compatible with Pika (AMQP 0-9-1) and AMQP 1.0.">
+<link rel="icon" href="assets/favicon.png">
+<script>
+  // Theme before first paint: saved choice, else the system preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("gmq-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="top">
+  <button class="menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt="" width="34" height="34"><span>Guara<b>MQ</b></span></a>
+  <nav class="top-links">
+    <a href="index.html">Docs</a>
+    <a href="tutorial.html">Tutorial</a>
+    <a href="admin-api.html">API</a>
+  </nav>
+  <span class="grow"></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search docs" aria-label="Search the documentation" autocomplete="off">
+    <kbd>/</kbd>
+    <div id="results" role="listbox" hidden></div>
+  </div>
+  <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <svg class="i-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.6 8.6 0 0 1 9.4 3.3a.8.8 0 0 0-1-1A10.2 10.2 0 1 0 21.7 15.6a.8.8 0 0 0-1-1z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+  </button>
+  <a class="gh" href="https://github.com/VictorCarlquist/GuaraMQ" aria-label="GitHub repository">GitHub</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><details><summary>Getting started</summary><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Installation</a></li><li><a href="tutorial.html">Tutorial: your first app</a></li></ul></details><details><summary>Concepts</summary><ul><li><a href="architecture.html">Architecture (interactive)</a></li><li><a href="exchanges.html">Exchanges are logs</a></li><li><a href="queues.html">Queues and aggregates</a></li><li><a href="delivery.html">Delivery and acknowledgements</a></li><li><a href="dead-letters.html">Dead letters and redrive</a></li><li><a href="idempotency.html">Idempotent publishing</a></li></ul></details><details><summary>Features</summary><ul><li><a href="routing.html">Exchange types and routing</a></li><li><a href="partitions.html">Partitions</a></li><li><a href="retention.html">Retention</a></li><li><a href="streams.html">Streams and consumer groups</a></li><li><a href="transactions.html">Transactions</a></li></ul></details><details><summary>Clients and protocols</summary><ul><li><a href="amqp091.html">AMQP 0-9-1 (Pika)</a></li><li><a href="amqp10.html">AMQP 1.0</a></li><li><a href="consumer-middleware.html">Python consumer middleware</a></li></ul></details><details open><summary>Operations</summary><ul><li><a href="configuration.html">Configuration</a></li><li><a href="storage.html">Storage backends</a></li><li><a href="security.html">Users, permissions and TLS</a></li><li><a href="console.html">Web console</a></li><li><a href="monitoring.html">Monitoring and autoscaling</a></li><li><a href="backup.html">Backup and restore</a></li><li><a href="integrity.html">Log integrity</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="releases.html" class="on" aria-current="page">Releases and upgrades</a></li></ul></details><details><summary>Clustering</summary><ul><li><a href="clustering.html">Clustering overview</a></li><li><a href="raft.html">Raft</a></li><li><a href="multi-raft.html">Multi-Raft</a></li><li><a href="membership.html">Membership and resync</a></li></ul></details><details><summary>Reference</summary><ul><li><a href="arguments.html">Arguments and headers</a></li><li><a href="admin-api.html">Admin HTTP API</a></li></ul></details></aside>
+  <main class="content">
+    <div class="crumb">Operations</div>
+    <article><h1 id="releases-and-upgrades">Releases and upgrades<a class="anchor" href="#releases-and-upgrades" title="Permanent link">#</a></h1>
+<p>Every release is a git tag. Pushing <code>vX.Y.Z</code> runs the tests, builds the image for amd64 and arm64, scans it, signs it and publishes the GitHub Release. Nobody builds a release on a laptop.</p>
+<h2 id="images">Images<a class="anchor" href="#images" title="Permanent link">#</a></h2>
+<p>Images live in the GitHub Container Registry:</p>
+<div class="hl"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>ghcr.io/victorcarlquist/guaramq:0.1.0
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Points to</th>
+<th>Moves?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0.2.1</code></td>
+<td>exactly that release</td>
+<td>never</td>
+</tr>
+<tr>
+<td><code>0.2</code></td>
+<td>the newest <code>0.2.x</code></td>
+<td>yes, on every patch</td>
+</tr>
+<tr>
+<td><code>latest</code></td>
+<td>the newest stable release</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>0.3.0-rc.1</code></td>
+<td>a release candidate</td>
+<td>never; does not move <code>0.2</code> or <code>latest</code></td>
+</tr>
+<tr>
+<td><code>edge</code></td>
+<td>the last commit on <code>main</code></td>
+<td>on every merge</td>
+</tr>
+<tr>
+<td><code>sha-3f76433</code></td>
+<td>one commit on <code>main</code></td>
+<td>never</td>
+</tr>
+</tbody>
+</table>
+<p>In production, pin the full version (<code>0.2.1</code>), or better, the digest (<code>ghcr.io/victorcarlquist/guaramq@sha256:...</code>). <code>latest</code> and <code>edge</code> are for your laptop.</p>
+<blockquote>
+<p>there is no <code>0</code> tag while the version is 0.x: in 0.x a minor can break things.</p>
+</blockquote>
+<p>The image is distroless: glibc and the <code>guaramq</code> binary, no shell, no package manager, no OpenSSL (TLS is rustls). It runs as the <code>nonroot</code> user (uid 65532), keeps data in <code>/data</code> and weighs about 17 MB to download.</p>
+<h2 id="what-is-checked-before-a-release">What is checked before a release<a class="anchor" href="#what-is-checked-before-a-release" title="Permanent link">#</a></h2>
+<ul>
+<li>Clippy, unit tests and the whole e2e suite (with PostgreSQL and an S3 server).</li>
+<li>Trivy on <code>Cargo.lock</code> and on the image: a HIGH or CRITICAL advisory that has a fix blocks the release.</li>
+<li>The binary is built with <code>cargo auditable</code>, so scanners also see the crates compiled into it, not just the OS packages.</li>
+<li>The tag must match the version in <code>Cargo.toml</code> and point to a commit on <code>main</code>.</li>
+</ul>
+<h2 id="verifying-an-image">Verifying an image<a class="anchor" href="#verifying-an-image" title="Permanent link">#</a></h2>
+<p>Images are signed with <a href="https://docs.sigstore.dev/">cosign</a> in keyless mode: the signature says "built by the image workflow of this repository, from this tag". There is no key to leak.</p>
+<div class="hl"><pre><span></span><code>cosign<span class="w"> </span>verify<span class="w"> </span>ghcr.io/victorcarlquist/guaramq:0.1.0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">&#39;^https://github.com/VictorCarlquist/GuaraMQ/\.github/workflows/image\.yml@refs/tags/v&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span>https://token.actions.githubusercontent.com
+</code></pre></div>
+
+<p>Each image also carries an SBOM and a build provenance attestation:</p>
+<div class="hl"><pre><span></span><code>docker<span class="w"> </span>buildx<span class="w"> </span>imagetools<span class="w"> </span>inspect<span class="w"> </span>ghcr.io/victorcarlquist/guaramq:0.1.0<span class="w"> </span>--format<span class="w"> </span><span class="s1">&#39;{{ json .SBOM }}&#39;</span>
+</code></pre></div>
+
+<h2 id="versions">Versions<a class="anchor" href="#versions" title="Permanent link">#</a></h2>
+<p>GuaraMQ follows <a href="https://semver.org">SemVer</a>. For a broker, "compatible" means more than the API: it means the <strong>data on disk</strong> and the <strong>protocol between cluster nodes</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Release</th>
+<th>Data on disk</th>
+<th>Cluster protocol</th>
+<th>Rolling upgrade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>patch (<code>0.2.0</code> → <code>0.2.1</code>)</td>
+<td>unchanged</td>
+<td>unchanged</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>minor, while 0.x (<code>0.2</code> → <code>0.3</code>)</td>
+<td>may change; reads the previous minor</td>
+<td>may change</td>
+<td>the release notes say</td>
+</tr>
+<tr>
+<td>major, from 1.0</td>
+<td>may need a migration</td>
+<td>may change</td>
+<td>the release notes have the steps</td>
+</tr>
+</tbody>
+</table>
+<p>Rules that never change:</p>
+<ul>
+<li>A new version always opens the data of the previous minor. You never have to restore a backup to upgrade one step.</li>
+<li>Skipping minors (<code>0.2</code> → <code>0.4</code>) is not supported: go through <code>0.3</code>.</li>
+<li>Downgrades are not supported once the new version wrote to the data directory. Take a <a href="backup.html">backup</a> before upgrading.</li>
+</ul>
+<h2 id="upgrading-a-cluster">Upgrading a cluster<a class="anchor" href="#upgrading-a-cluster" title="Permanent link">#</a></h2>
+<p>For a patch, or a minor whose notes say rolling upgrades are supported:</p>
+<ol>
+<li>Upgrade one follower at a time. Wait until it is back in the group (<code>GET /admin/cluster</code>) before the next one.</li>
+<li>Upgrade the leader last. Leadership moves to an upgraded node.</li>
+</ol>
+<p>If the notes say the upgrade is not rolling, stop the whole cluster, upgrade every node, then start it again.</p>
+<h2 id="security-fixes">Security fixes<a class="anchor" href="#security-fixes" title="Permanent link">#</a></h2>
+<p>Base images and crates are bumped by Dependabot every week. Every merge publishes <code>edge</code>. When a fix matters (an advisory that affects GuaraMQ), it ships as a new patch release: a published tag is never rebuilt, so <code>0.2.1</code> is the same bytes forever.</p>
+<h2 id="cutting-a-release-maintainers">Cutting a release (maintainers)<a class="anchor" href="#cutting-a-release-maintainers" title="Permanent link">#</a></h2>
+<div class="hl"><pre><span></span><code><span class="c1"># 1. bump the version in Cargo.toml, merge it to main</span>
+<span class="c1"># 2. tag the merge commit and push the tag</span>
+git<span class="w"> </span>switch<span class="w"> </span>main<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>pull
+git<span class="w"> </span>tag<span class="w"> </span>-s<span class="w"> </span>v0.2.0<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;GuaraMQ 0.2.0&quot;</span>
+git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>v0.2.0
+</code></pre></div>
+
+<p>For a release candidate, tag <code>v0.2.0-rc.1</code> (Cargo.toml can already say <code>0.2.0</code>). The workflow refuses a tag that does not match <code>Cargo.toml</code> or that is not on <code>main</code>.</p></article>
+    <div class="edit"><a href="https://github.com/VictorCarlquist/GuaraMQ/edit/main/docs/_src/pages/releases.md">Edit this page on GitHub</a></div>
+    <nav class="pager"><a class="prev" href="kubernetes.html"><span>Previous</span>Kubernetes</a><a class="next" href="clustering.html"><span>Next</span>Clustering overview</a></nav>
+  </main>
+  <aside class="toc"><div class="toc-title">On this page</div><ul><li><a href="#images">Images</a></li><li><a href="#what-is-checked-before-a-release">What is checked before a release</a></li><li><a href="#verifying-an-image">Verifying an image</a></li><li><a href="#versions">Versions</a></li><li><a href="#upgrading-a-cluster">Upgrading a cluster</a></li><li><a href="#security-fixes">Security fixes</a></li><li><a href="#cutting-a-release-maintainers">Cutting a release (maintainers)</a></li></ul></aside>
+</div>
+<footer class="foot">GuaraMQ is open source. Found something wrong? <a href="https://github.com/VictorCarlquist/GuaraMQ/issues">Open an issue</a> ;)</footer>
+
+<script src="assets/app.js"></script>
+
+</body>
+</html>
