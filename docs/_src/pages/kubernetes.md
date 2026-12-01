@@ -20,4 +20,4 @@ Credentials come from a Kubernetes `Secret` (named `guaramq` in the examples), n
 - **Probes**: `GET /health` on the admin port, no login needed.
 - **Scale consumers on active aggregates**: see [Monitoring and autoscaling](monitoring.html).
 
-The image keeps data in `/data`. In Raft mode, use a StatefulSet so each node keeps its identity and its volume.
+The image keeps data in `/data`. Use a StatefulSet with a `volumeClaimTemplate` so each node keeps its identity and its volume, and `fsGroup: 65532` so the volume is writable: see [Data directory and volumes](data.html).
