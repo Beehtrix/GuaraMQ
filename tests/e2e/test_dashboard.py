@@ -129,12 +129,27 @@ def test_queue_inspection_never_touches_the_queue(broker):
     assert get(broker, "/admin/exchanges/pedidos.log/events?limit=1")["head"] == 33
 
 
+def test_overview_excludes_default_exchange(broker):
+    """Card count uses len(exchanges); the console list hides "". Keep them aligned."""
+    conn = broker.connect()
+    ch = conn.channel()
+    ch.exchange_declare("one.x", "direct", durable=True)
+    ch.exchange_declare("two.x", "fanout", durable=True)
+    conn.close()
+    ov = get(broker, "/admin/overview")
+    names = [e["name"] for e in ov["exchanges"]]
+    assert "" not in names, "default exchange must not inflate the overview count"
+    assert "one.x" in names and "two.x" in names
+    assert len(ov["exchanges"]) == len([n for n in names if n])
+
+
 def test_partitioned_exchange_and_overview(broker):
     fill(broker, exchange="part.log", queue="pq", extra_args={"x-partitions": 4})
     ov = get(broker, "/admin/overview")
     x = next(e for e in ov["exchanges"] if e["name"] == "part.log")
     assert x["partitions"] == 4 and x["head"] == 30 and x["storage"] == "healthy"
     assert not any("~" in e["name"] for e in ov["exchanges"]), "partitions are internal"
+    assert not any(e["name"] == "" for e in ov["exchanges"]), "default exchange is hidden"
     qq = next(e for e in ov["queues"] if e["name"] == "pq")
     assert qq["metrics"]["messages_ready"] == 30
     assert [(b["exchange"], b["key"]) for b in qq["bindings"] if b["exchange"] == "part.log"] == [("part.log", "k")]

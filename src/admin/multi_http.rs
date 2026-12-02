@@ -366,7 +366,8 @@ impl DashboardBackend for MultiBackend {
         for slot in &n.slots {
             let Ok(topo) = slot.local.topology.load().await else { continue };
             let leader = slot.current_leader();
-            for e in topo.exchanges.iter().filter(|e| !e.name.contains('~')) {
+            // Match the console list: omit the nameless default exchange.
+            for e in topo.exchanges.iter().filter(|e| !e.name.is_empty() && !e.name.contains('~')) {
                 let parts = physical_of(n, &e.name).await.unwrap_or_else(|_| vec![e.name.clone()]);
                 let mut head = 0;
                 let mut state = "healthy".to_string();
