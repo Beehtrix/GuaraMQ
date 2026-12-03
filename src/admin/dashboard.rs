@@ -516,9 +516,7 @@ impl DashboardBackend for BrokerBackend {
         let topo = b.topology().await;
         let metrics = b.all_queue_metrics();
         let mut exchanges = Vec::new();
-        // Hide the nameless default exchange and internal partitions so the
-        // overview card count matches the console list.
-        for e in topo.exchanges.iter().filter(|e| !e.name.is_empty() && !e.name.contains('~')) {
+        for e in topo.exchanges.iter().filter(|e| !e.name.contains('~')) {
             let physical = b.physical_exchanges(&e.name);
             let mut head = 0;
             for p in &physical {
